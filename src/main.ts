@@ -16,6 +16,7 @@ import { initPhotos, renderPhotos } from './ui/photos';
 import { props, renderProps } from './ui/props';
 import { renderSummary } from './ui/summary';
 import { initSplitter } from './ui/splitter';
+import { initTheme } from './ui/theme';
 import { initToolbar, syncToolbar } from './ui/toolbar';
 import { initWelcome, syncWelcome } from './ui/welcome';
 
@@ -42,6 +43,7 @@ plan.fit();
 view3d.fit();
 
 initIcons();
+initTheme();
 initToolbar();
 initLayout();
 initFiles();

@@ -38,6 +38,8 @@ const ITEM_INK: Record<Status, string> = {
 const COLORS = {
   bg: '#f4f5f7',
   gridMinor: '#e4e6ea',
+  hover: 'rgba(47,123,255,0.65)',
+  hoverFill: 'rgba(47,123,255,0.10)',
   gridMajor: '#cfd3da',
   wall: '#3a3f4b',
   sel: '#2f7bff',
@@ -93,6 +95,7 @@ export class PlanPainter {
     for (const sec of this.p.store.doc.sections) this.drawSection(sec, this.p.isSelected('section', sec.id));
     const nums = photoNumbers(this.p.store.doc);
     for (const ph of level.photos) this.drawPhoto(ph, nums.get(ph.id) ?? 0);
+    this.drawHover();
     this.drawTools();
     this.drawLegend(W);
     this.drawNorth(W);
@@ -543,6 +546,44 @@ export class PlanPainter {
     const minor = this.p.gridStep && this.p.gridStep < 1 ? this.p.gridStep : 0.1;
     lines(minor, COLORS.gridMinor);
     lines(1, COLORS.gridMajor);
+  }
+
+  /** Contour de l'élément sous la souris (outil Sélection), pour voir ce qu'un clic va saisir. */
+  private drawHover(): void {
+    const h = this.p.hover;
+    if (!h || this.p.tool !== 'select' || this.p.isSelected(h.kind, h.id)) return;
+    const { ctx, store } = this.p;
+    ctx.save();
+    ctx.strokeStyle = COLORS.hover;
+    ctx.fillStyle = COLORS.hoverFill;
+    ctx.lineWidth = 2;
+    if (h.kind === 'wall') {
+      const w = store.wall(h.id);
+      if (w) {
+        this.path(this.wallPoly(w));
+        ctx.stroke();
+      }
+    } else if (h.kind === 'opening') {
+      const o = store.opening(h.id);
+      const w = o && store.wall(o.wallId);
+      if (o && w) {
+        this.path(this.openingRect(o, w, 0.02, w.thickness + 0.04));
+        ctx.stroke();
+      }
+    } else if (h.kind === 'item') {
+      const it = store.item(h.id);
+      if (it) {
+        this.path(itemCorners(it, 3 / this.p.scale).map((p) => this.p.screen(p)));
+        ctx.stroke();
+      }
+    } else if (h.kind === 'room') {
+      const r = roomsOf(store).find((x) => x.id === h.id);
+      if (r) {
+        this.path(r.inner.map((p) => this.p.screen(p)));
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   private wallPoly(w: Wall): Pt[] {

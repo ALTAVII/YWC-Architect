@@ -75,6 +75,8 @@ export class Plan2D {
   oy = 0;
   start: Pt | null = null;
   cursor: Pt | null = null;
+  /** élément sous la souris (outil Sélection), surligné avant le clic */
+  hover: Sel = null;
   typed = '';
   drag: Drag | null = null;
   private dirty = true;
@@ -105,6 +107,12 @@ export class Plan2D {
     canvas.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     canvas.addEventListener('dblclick', () => this.endChain());
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('pointerleave', () => {
+      if (this.hover) {
+        this.hover = null;
+        this.invalidate();
+      }
+    });
     store.subscribe(() => {
       const kept = this.selection.filter((s) => this.exists(s));
       if (kept.length !== this.selection.length) this.select(kept);
@@ -129,6 +137,7 @@ export class Plan2D {
 
   setTool(t: Tool): void {
     this.tool = t;
+    this.hover = null;
     this.endChain();
     this.preview = null;
     this.canvas.style.cursor = t === 'select' ? 'default' : t === 'bgmove' ? 'move' : 'crosshair';
@@ -550,6 +559,7 @@ export class Plan2D {
 
   private down(e: PointerEvent): void {
     this.canvas.setPointerCapture(e.pointerId);
+    this.hover = null;
     this.altKey = e.altKey;
     if (e.button === 1 || e.button === 2) {
       this.drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: this.ox, oy: this.oy };
@@ -828,6 +838,13 @@ export class Plan2D {
           ? wp
           : this.snap(wp, e.shiftKey);
       this.preview = this.tool === 'door' || this.tool === 'window' ? this.nearestWall(wp) : null;
+      if (this.tool === 'select') {
+        const h = this.hit(wp);
+        if (h?.kind !== this.hover?.kind || h?.id !== this.hover?.id) {
+          this.hover = h;
+          this.canvas.style.cursor = h ? 'pointer' : 'default';
+        }
+      }
     }
     this.invalidate();
   }
