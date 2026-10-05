@@ -320,3 +320,10 @@ export function styleRoom(store: Store, room: Room, patch: Partial<Omit<RoomLabe
   if (patch.name !== undefined) label.name = patch.name.trim();
   if (!label.name && !label.floor && !label.wallColor) level.labels = level.labels.filter((l) => l !== label);
 }
+
+/** Pièce contenant un point (la plus petite, pour les pièces imbriquées). */
+export function roomAt(rooms: Room[], p: Pt): Room | undefined {
+  let best: Room | undefined;
+  for (const r of rooms) if (pointInPoly(p, r.poly) && (!best || r.area < best.area)) best = r;
+  return best;
+}

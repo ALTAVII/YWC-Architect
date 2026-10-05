@@ -1,30 +1,24 @@
-import { autoDimsFor } from './autodims';
-import { Shape, catalogEntry, symbol } from './catalog';
-import { floorById } from './materials';
+import { catalogEntry } from './catalog';
 import {
-  DEFAULTS,
   Dimension,
   EndRef,
   Item,
-  Level,
   Opening,
   Photo,
   Pt,
   Section,
-  Status,
   Store,
   Wall,
   clampOpening,
   coincident,
   itemCorners,
-  photoNumbers,
-  statusOf,
   toItemLocal,
   wallDir,
   wallLength,
   wallPolygon,
 } from './model';
 import { Mover, SelItem, movers, removeSelection } from './ops';
+import { PlanPainter } from './plan2d-draw';
 import { Room, pointInPoly, roomsOf } from './rooms';
 
 export type Tool =
@@ -50,37 +44,6 @@ type Drag =
   | { kind: 'marquee'; start: Pt; end: Pt; add: boolean }
   | { kind: 'bg'; start: Pt; ox: number; oy: number; moved: boolean };
 
-const STATUS_COLORS: Record<Status, string> = {
-  existing: '#3a3f4b',
-  demolish: '#f2c230',
-  new: '#d9473f',
-};
-const ITEM_INK: Record<Status, string> = {
-  existing: '#2b2f38',
-  demolish: '#b8900a',
-  new: '#d9473f',
-};
-
-const COLORS = {
-  bg: '#f4f5f7',
-  gridMinor: '#e4e6ea',
-  gridMajor: '#cfd3da',
-  wall: '#3a3f4b',
-  sel: '#2f7bff',
-  hole: '#f4f5f7',
-  text: '#1d2330',
-  preview: 'rgba(47,123,255,0.55)',
-  room: 'rgba(47,123,255,0.09)',
-  roomSel: 'rgba(47,123,255,0.22)',
-  dim: '#0d7a5f',
-  autoDim: '#3f8f7a',
-  section: '#7a3fb0',
-  photo: '#e8833a',
-  focus: 'rgba(232,131,58,0.55)',
-  guide: '#e0457b',
-  ghost: 'rgba(58,63,75,0.18)',
-};
-
 const round = (v: number, n = 4): number => Math.round(v * 10 ** n) / 10 ** n;
 const same = (a: SelItem, b: SelItem) => a.kind === b.kind && a.id === b.id;
 
@@ -105,31 +68,32 @@ export class Plan2D {
   /** vue d'élévation affichée à côté, soulignée sur le plan */
   focus: Focus | null = null;
 
-  private ctx: CanvasRenderingContext2D;
-  private scale = 60; // px par mètre
-  private ox = 0;
-  private oy = 0;
-  private start: Pt | null = null;
+  readonly ctx: CanvasRenderingContext2D;
+  private painter = new PlanPainter(this);
+  scale = 60; // px par mètre
+  ox = 0;
+  oy = 0;
+  start: Pt | null = null;
   cursor: Pt | null = null;
-  private typed = '';
-  private drag: Drag | null = null;
+  typed = '';
+  drag: Drag | null = null;
   private dirty = true;
-  private preview: { wall: Wall; pos: number } | null = null;
-  private dimA: Pt | null = null;
-  private dimB: Pt | null = null;
-  private calA: Pt | null = null;
-  private secA: Pt | null = null;
-  private secB: Pt | null = null;
+  preview: { wall: Wall; pos: number } | null = null;
+  dimA: Pt | null = null;
+  dimB: Pt | null = null;
+  calA: Pt | null = null;
+  secA: Pt | null = null;
+  secB: Pt | null = null;
   /** valeurs de cotes déjà placées à l'écran (évite les chevauchements) */
-  private placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
-  private previewRot = 0;
-  private guides: [Pt, Pt][] = [];
+  placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  previewRot = 0;
+  guides: [Pt, Pt][] = [];
   private altKey = false;
-  private images = new Map<string, HTMLImageElement>();
+  images = new Map<string, HTMLImageElement>();
 
   constructor(
-    private canvas: HTMLCanvasElement,
-    private store: Store,
+    readonly canvas: HTMLCanvasElement,
+    readonly store: Store,
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.ox = canvas.clientWidth / 2;
@@ -319,7 +283,7 @@ export class Plan2D {
     return { x: (e.clientX - r.left - this.ox) / this.scale, y: (e.clientY - r.top - this.oy) / this.scale };
   }
 
-  private screen(p: Pt): Pt {
+  screen(p: Pt): Pt {
     return { x: p.x * this.scale + this.ox, y: p.y * this.scale + this.oy };
   }
 
@@ -471,7 +435,7 @@ export class Plan2D {
   }
 
   /** Géométrie d'une cote : points de la ligne de cote, direction, longueur. */
-  private dimGeom(d: Dimension) {
+  dimGeom(d: Dimension) {
     const len = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1e-9;
     const u = { x: (d.b.x - d.a.x) / len, y: (d.b.y - d.a.y) / len };
     const n = { x: -u.y, y: u.x };
@@ -484,7 +448,7 @@ export class Plan2D {
     };
   }
 
-  private offsetFor(a: Pt, b: Pt, p: Pt): number {
+  offsetFor(a: Pt, b: Pt, p: Pt): number {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1e-9;
     const off = (-(p.x - a.x) * (b.y - a.y) + (p.y - a.y) * (b.x - a.x)) / len;
     return round(Math.round(off / 0.05) * 0.05);
@@ -501,7 +465,7 @@ export class Plan2D {
   }
 
   /** Poignée d'orientation d'une photo. */
-  private photoHandle(ph: Photo): Pt {
+  photoHandle(ph: Photo): Pt {
     const r = ((ph.dir ?? 0) * Math.PI) / 180;
     const l = 34 / this.scale;
     return { x: ph.p.x + Math.sin(r) * l, y: ph.p.y - Math.cos(r) * l };
@@ -519,7 +483,7 @@ export class Plan2D {
   }
 
   /** Poignée de rotation d'un objet (devant l'objet). */
-  private rotHandle(it: Item): Pt {
+  rotHandle(it: Item): Pt {
     const r = (it.rot * Math.PI) / 180;
     const ly = it.d / 2 + 22 / this.scale;
     return { x: it.x - ly * Math.sin(r), y: it.y + ly * Math.cos(r) };
@@ -544,7 +508,7 @@ export class Plan2D {
    * Position d'un objet posé en p : plaqué contre la face du mur le plus proche
    * (dos au mur) pour les objets muraux, sinon sur la grille.
    */
-  private placeItem(p: Pt, type: string, w: number, d: number, rot: number): { x: number; y: number; rot: number } {
+  placeItem(p: Pt, type: string, w: number, d: number, rot: number): { x: number; y: number; rot: number } {
     const entry = catalogEntry(type);
     if (entry.wall && this.snapping) {
       let best: { x: number; y: number; rot: number } | null = null;
@@ -696,7 +660,7 @@ export class Plan2D {
   }
 
   /** Extrémités d'une coupe tracée de a à b, orientée pour regarder vers le point `toward`. */
-  private sectionEnds(a: Pt, b: Pt, toward: Pt): [Pt, Pt] {
+  sectionEnds(a: Pt, b: Pt, toward: Pt): [Pt, Pt] {
     // sens du regard = gauche du trajet a → b à l'écran : v = (u.y, -u.x)
     const side = (toward.x - a.x) * (b.y - a.y) - (toward.y - a.y) * (b.x - a.x);
     return side >= 0 ? [a, b] : [b, a];
@@ -919,7 +883,7 @@ export class Plan2D {
     this.invalidate();
   }
 
-  private typedLength(): number {
+  typedLength(): number {
     const v = parseFloat(this.typed);
     if (!isFinite(v) || v <= 0) return 0;
     return this.typed.includes('.') ? v : v / 100;
@@ -947,750 +911,7 @@ export class Plan2D {
     this.invalidate();
   }
 
-  // ---------- rendu ----------
-
   private draw(): void {
-    const { ctx, canvas } = this;
-    const dpr = window.devicePixelRatio || 1;
-    const W = canvas.clientWidth;
-    const H = canvas.clientHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, W, H);
-    this.drawBackground();
-    this.drawGrid(W, H);
-
-    const level = this.store.level;
-    const below = this.store.levelBelow;
-    if (below) this.drawGhost(below);
-    const rooms = roomsOf(this.store);
-    this.placed = [];
-    for (const r of rooms) this.drawRoom(r);
-    this.drawFocus();
-    for (const w of level.walls) this.drawWall(w, false);
-    for (const o of level.openings) this.drawOpening(o);
-    for (const w of level.walls) if (this.isSelected('wall', w.id)) this.drawWall(w, true);
-    for (const it of level.items) this.drawItem(it);
-    if (this.sel?.kind === 'wall') {
-      const w = this.store.wall(this.sel.id);
-      if (w) for (const end of ['a', 'b'] as const) this.dot(w[end], 6, '#fff', COLORS.sel);
-    }
-    const mode = this.store.doc.settings.autoDims;
-    const auto = mode !== 'none' ? autoDimsFor(level, rooms, mode, this.store.version) : null;
-    for (const w of level.walls) if (!auto?.covered.has(w.id)) this.drawDimension(w);
-    for (const d of level.dimensions) this.drawManualDim(d, this.isSelected('dim', d.id));
-    if (auto) for (const d of auto.dims) this.drawManualDim(d, false, false, true);
-    for (const r of rooms) this.drawRoomLabel(r);
-    for (const sec of this.store.doc.sections) this.drawSection(sec, this.isSelected('section', sec.id));
-    const nums = photoNumbers(this.store.doc);
-    for (const ph of level.photos) this.drawPhoto(ph, nums.get(ph.id) ?? 0);
-    this.drawTools();
-    this.drawLegend(W);
-    this.drawNorth(W);
-  }
-
-  private drawBackground(): void {
-    const bg = this.store.level.background;
-    if (!bg) return;
-    const src = this.store.images[bg.imageId];
-    if (!src) return;
-    let img = this.images.get(bg.imageId);
-    if (!img) {
-      img = new Image();
-      img.onload = () => this.invalidate();
-      img.src = src;
-      this.images.set(bg.imageId, img);
-    }
-    if (!img.complete) return;
-    const p = this.screen({ x: bg.x, y: bg.y });
-    this.ctx.save();
-    this.ctx.globalAlpha = bg.opacity;
-    this.ctx.drawImage(img, p.x, p.y, bg.pw * bg.mpp * this.scale, bg.ph * bg.mpp * this.scale);
-    this.ctx.restore();
-  }
-
-  /** Murs du niveau inférieur en transparence, pour superposer les étages. */
-  private drawGhost(level: Level): void {
-    const { ctx } = this;
-    ctx.fillStyle = COLORS.ghost;
-    for (const w of level.walls) {
-      this.path(wallPolygon(level, w).map((p) => this.screen(p)));
-      ctx.fill();
-    }
-    for (const it of level.items) {
-      if (it.type !== 'stairs') continue;
-      this.path(itemCorners(it).map((p) => this.screen(p)));
-      ctx.strokeStyle = COLORS.ghost;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-  }
-
-  private drawRoom(r: Room): void {
-    const { ctx } = this;
-    const selected = this.isSelected('room', r.id);
-    this.path(r.inner.map((p) => this.screen(p)));
-    ctx.fillStyle = selected ? COLORS.roomSel : (floorById(r.style?.floor)?.tint ?? COLORS.room);
-    ctx.fill();
-    if (selected) {
-      ctx.strokeStyle = COLORS.sel;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-  }
-
-  private drawRoomLabel(r: Room): void {
-    const xs = r.inner.map((p) => p.x * this.scale);
-    const ys = r.inner.map((p) => p.y * this.scale);
-    if (Math.max(...xs) - Math.min(...xs) < 60 || Math.max(...ys) - Math.min(...ys) < 36) return;
-    const { ctx } = this;
-    const c = this.screen(r.label);
-    ctx.fillStyle = COLORS.text;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (r.name) {
-      ctx.font = 'bold 13px system-ui, sans-serif';
-      ctx.fillText(r.name, c.x, c.y - 8);
-    }
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.fillText(`${r.area.toFixed(2)} m²`, c.x, c.y + (r.name ? 8 : 0));
-  }
-
-  /** Dessine des formes de symbole dans le repère d'un objet. */
-  private drawShapes(shapes: Shape[], at: Pt, rotDeg: number, ink: string, alpha = 1, dashed = false): void {
-    const { ctx } = this;
-    const c = this.screen(at);
-    const rad = (rotDeg * Math.PI) / 180;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(c.x, c.y);
-    ctx.rotate(rad);
-    ctx.scale(this.scale, this.scale);
-    ctx.lineWidth = 1.2 / this.scale;
-    ctx.strokeStyle = ink;
-    ctx.lineJoin = 'round';
-    if (dashed) ctx.setLineDash([4 / this.scale, 3 / this.scale]);
-    const texts: Extract<Shape, { t: 'text' }>[] = [];
-    for (const s of shapes) {
-      ctx.beginPath();
-      if (s.t === 'text') {
-        texts.push(s);
-        continue;
-      }
-      if (s.t === 'circle') ctx.arc(s.c.x, s.c.y, s.r, 0, Math.PI * 2);
-      else s.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      if (s.t === 'poly') ctx.closePath();
-      const fill = s.t === 'line' ? 'none' : (s.fill ?? 'none');
-      if (fill !== 'none') {
-        ctx.fillStyle = fill === 'ink' ? ink : '#ffffff';
-        ctx.fill();
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-    // texte toujours horizontal, en pixels écran
-    for (const s of texts) {
-      const px = s.size * this.scale;
-      if (px < 7) continue;
-      const wx = at.x + s.c.x * Math.cos(rad) - s.c.y * Math.sin(rad);
-      const wy = at.y + s.c.x * Math.sin(rad) + s.c.y * Math.cos(rad);
-      const p = this.screen({ x: wx, y: wy });
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = ink;
-      ctx.font = `bold ${Math.min(px, 14)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(s.s, p.x, p.y);
-      ctx.restore();
-    }
-  }
-
-  private drawItem(it: Item): void {
-    const selected = this.isSelected('item', it.id);
-    const st = statusOf(it);
-    this.drawShapes(
-      symbol(it.type, it.w, it.d),
-      it,
-      it.rot,
-      selected ? COLORS.sel : ITEM_INK[st],
-      1,
-      st === 'demolish',
-    );
-    if (selected) {
-      const { ctx } = this;
-      this.path(itemCorners(it, 3 / this.scale).map((p) => this.screen(p)));
-      ctx.strokeStyle = COLORS.sel;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 3]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (this.sel) {
-        const h = this.rotHandle(it);
-        const front = this.screen({ x: it.x, y: it.y });
-        const hp = this.screen(h);
-        ctx.beginPath();
-        ctx.moveTo(front.x, front.y);
-        ctx.lineTo(hp.x, hp.y);
-        ctx.strokeStyle = 'rgba(47,123,255,0.5)';
-        ctx.stroke();
-        this.dot(h, 6, '#fff', COLORS.sel);
-      }
-    }
-  }
-
-  private drawManualDim(d: Dimension, selected: boolean, ghost = false, auto = false): void {
-    const g = this.dimGeom(d);
-    const { ctx } = this;
-    const sgn = d.offset >= 0 ? 1 : -1;
-    const gap = 0.05 * sgn;
-    const over = 0.12 * sgn;
-    const s = (p: Pt) => this.screen(p);
-    ctx.save();
-    ctx.strokeStyle = selected ? COLORS.sel : auto ? COLORS.autoDim : COLORS.dim;
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.globalAlpha = ghost ? 0.6 : 1;
-    ctx.lineWidth = selected ? 2 : auto ? 1 : 1.2;
-    // lignes d'attache
-    for (const [pt, q] of [
-      [d.a, g.p0],
-      [d.b, g.p1],
-    ] as [Pt, Pt][]) {
-      const a = s({ x: pt.x + g.n.x * gap, y: pt.y + g.n.y * gap });
-      const b = s({ x: q.x + g.n.x * over, y: q.y + g.n.y * over });
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-    // ligne de cote + repères obliques
-    const a = s(g.p0);
-    const b = s(g.p1);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    const tick = 5;
-    const ux = (b.x - a.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
-    const uy = (b.y - a.y) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
-    for (const p of [a, b]) {
-      ctx.beginPath();
-      ctx.moveTo(p.x - (ux - uy) * tick, p.y - (uy + ux) * tick);
-      ctx.lineTo(p.x + (ux - uy) * tick, p.y + (uy + ux) * tick);
-      ctx.stroke();
-    }
-    // valeur, éloignée de la ligne si elle chevauche une valeur déjà placée
-    let ang = Math.atan2(b.y - a.y, b.x - a.x);
-    if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
-    ctx.font = auto ? '11px system-ui, sans-serif' : 'bold 12px system-ui, sans-serif';
-    const label = `${g.len.toFixed(2)} m`;
-    const tw = ctx.measureText(label).width + 4;
-    const th = 13;
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    const c = Math.abs(Math.cos(ang));
-    const sn = Math.abs(Math.sin(ang));
-    // au-dessus de la ligne, sinon au-dessous, puis un cran plus loin de chaque côté
-    const lifts = [3, -3 - th, 3 + th, -3 - 2 * th];
-    let lift = 3;
-    for (const [k, l] of lifts.entries()) {
-      const cx = mx + Math.sin(ang) * (l + th / 2);
-      const cy = my - Math.cos(ang) * (l + th / 2);
-      const hw = (c * tw + sn * th) / 2;
-      const hh = (sn * tw + c * th) / 2;
-      const box = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
-      const hit = this.placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1);
-      if (!hit || k === lifts.length - 1) {
-        if (!ghost) this.placed.push(box);
-        lift = l;
-        break;
-      }
-    }
-    ctx.translate(mx, my);
-    ctx.rotate(ang);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(label, 0, -lift);
-    ctx.restore();
-  }
-
-  /** Ligne de coupe : trait mixte, flèches dans le sens du regard, lettre à chaque bout. */
-  private drawSection(sec: Section, selected: boolean, ghost = false): void {
-    const { ctx } = this;
-    const a = this.screen(sec.a);
-    const b = this.screen(sec.b);
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len < 1) return;
-    const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    const v = { x: u.y, y: -u.x };
-    const color = selected ? COLORS.sel : COLORS.section;
-    ctx.save();
-    ctx.globalAlpha = ghost ? 0.6 : 1;
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([14, 4, 2, 4]);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.lineWidth = 3.5;
-    const end = Math.min(16, len / 3);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(a.x + u.x * end, a.y + u.y * end);
-    ctx.moveTo(b.x, b.y);
-    ctx.lineTo(b.x - u.x * end, b.y - u.y * end);
-    ctx.stroke();
-    ctx.lineWidth = 1.5;
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const [p, sgn] of [
-      [a, -1],
-      [b, 1],
-    ] as [Pt, number][]) {
-      const tip = { x: p.x + v.x * 18, y: p.y + v.y * 18 };
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(tip.x, tip.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tip.x + v.x * 2, tip.y + v.y * 2);
-      ctx.lineTo(tip.x - v.x * 7 + u.x * 5, tip.y - v.y * 7 + u.y * 5);
-      ctx.lineTo(tip.x - v.x * 7 - u.x * 5, tip.y - v.y * 7 - u.y * 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillText(sec.name, p.x + u.x * sgn * 12 + v.x * 8, p.y + u.y * sgn * 12 + v.y * 8);
-    }
-    ctx.restore();
-    if (selected && this.sel) {
-      this.dot(sec.a, 5, '#fff', COLORS.sel);
-      this.dot(sec.b, 5, '#fff', COLORS.sel);
-    }
-  }
-
-  /** Repère photo numéroté, avec le cône de prise de vue. */
-  private drawPhoto(ph: Photo, num: number): void {
-    const { ctx } = this;
-    const c = this.screen(ph.p);
-    const selected = this.isSelected('photo', ph.id);
-    ctx.save();
-    if (ph.dir !== undefined) {
-      const ang = ((ph.dir - 90) * Math.PI) / 180;
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y);
-      ctx.arc(c.x, c.y, 34, ang - 0.5, ang + 0.5);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(232,131,58,0.22)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(232,131,58,0.8)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
-    ctx.fillStyle = selected ? COLORS.sel : COLORS.photo;
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(num), c.x, c.y + 0.5);
-    ctx.restore();
-    if (selected && this.sel) {
-      const h = this.photoHandle(ph);
-      const hp = this.screen(h);
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y);
-      ctx.lineTo(hp.x, hp.y);
-      ctx.strokeStyle = 'rgba(47,123,255,0.5)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      this.dot(h, 5, '#fff', COLORS.sel);
-    }
-  }
-
-  /** Mur ou façade affiché dans le volet des élévations. */
-  private drawFocus(): void {
-    const f = this.focus;
-    if (!f) return;
-    const { ctx } = this;
-    const a = this.screen(f.a);
-    const b = this.screen(f.b);
-    ctx.save();
-    ctx.strokeStyle = COLORS.focus;
-    ctx.lineWidth = 7;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.fillStyle = COLORS.focus;
-    for (const t of [0.25, 0.5, 0.75]) {
-      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      const tip = { x: p.x - f.v.x * 9, y: p.y - f.v.y * 9 };
-      const tail = { x: p.x - f.v.x * 30, y: p.y - f.v.y * 30 };
-      ctx.beginPath();
-      ctx.moveTo(tail.x, tail.y);
-      ctx.lineTo(tip.x, tip.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tip.x, tip.y);
-      ctx.lineTo(tip.x - f.v.x * 8 - f.v.y * 5, tip.y - f.v.y * 8 + f.v.x * 5);
-      ctx.lineTo(tip.x - f.v.x * 8 + f.v.y * 5, tip.y - f.v.y * 8 - f.v.x * 5);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  /** Légende des phases, en haut à droite (à gauche de la flèche du nord). */
-  private drawLegend(W: number): void {
-    const level = this.store.level;
-    const used = new Set([...level.walls.map(statusOf), ...level.items.map(statusOf)]);
-    if (used.size <= 1 && !used.has('demolish') && !used.has('new')) return;
-    const { ctx } = this;
-    const items: [Status, string][] = [
-      ['existing', 'Existant'],
-      ['demolish', 'À démolir'],
-      ['new', 'À construire'],
-    ];
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const y = 34;
-    let x = W - 66;
-    const widths = items.map(([, label]) => ctx.measureText(label).width);
-    const total = widths.reduce((a, w) => a + w + 32, 0);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillRect(x - total - 4, y - 12, total + 8, 24);
-    for (const [i, [st, label]] of items.reverse().entries()) {
-      x -= widths[items.length - 1 - i];
-      ctx.fillStyle = COLORS.text;
-      ctx.fillText(label, x, y);
-      x -= 18;
-      ctx.fillStyle = STATUS_COLORS[st];
-      ctx.fillRect(x, y - 6, 12, 12);
-      x -= 14;
-    }
-  }
-
-  private drawNorth(W: number): void {
-    const { ctx } = this;
-    const cx = W - 34;
-    const cy = 34;
-    const r = 18;
-    const a = (this.store.doc.settings.north * Math.PI) / 180;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.strokeStyle = '#9aa1ad';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.rotate(a);
-    ctx.fillStyle = '#d9473f';
-    ctx.beginPath();
-    ctx.moveTo(0, -r + 3);
-    ctx.lineTo(6, 4);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-6, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = COLORS.text;
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('N', 0, 11);
-    ctx.restore();
-  }
-
-  private drawGrid(W: number, H: number): void {
-    const { ctx } = this;
-    const lines = (step: number, color: string) => {
-      const px = step * this.scale;
-      if (px < 8) return;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = ((this.ox % px) + px) % px; x < W; x += px) {
-        ctx.moveTo(Math.round(x) + 0.5, 0);
-        ctx.lineTo(Math.round(x) + 0.5, H);
-      }
-      for (let y = ((this.oy % px) + px) % px; y < H; y += px) {
-        ctx.moveTo(0, Math.round(y) + 0.5);
-        ctx.lineTo(W, Math.round(y) + 0.5);
-      }
-      ctx.stroke();
-    };
-    const minor = this.gridStep && this.gridStep < 1 ? this.gridStep : 0.1;
-    lines(minor, COLORS.gridMinor);
-    lines(1, COLORS.gridMajor);
-  }
-
-  private wallPoly(w: Wall): Pt[] {
-    return wallPolygon(this.store.level, w).map((p) => this.screen(p));
-  }
-
-  private path(pts: Pt[]): void {
-    this.ctx.beginPath();
-    pts.forEach((p, i) => (i ? this.ctx.lineTo(p.x, p.y) : this.ctx.moveTo(p.x, p.y)));
-    this.ctx.closePath();
-  }
-
-  private drawWall(w: Wall, selected: boolean): void {
-    const { ctx } = this;
-    this.path(this.wallPoly(w));
-    if (selected) {
-      ctx.strokeStyle = COLORS.sel;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      return;
-    }
-    const st = statusOf(w);
-    ctx.fillStyle = STATUS_COLORS[st];
-    ctx.fill();
-    if (st === 'demolish') {
-      // hachures diagonales + contour
-      const pts = this.wallPoly(w);
-      ctx.save();
-      this.path(pts);
-      ctx.clip();
-      ctx.strokeStyle = '#3a3f4b';
-      ctx.lineWidth = 1;
-      const xs = pts.map((p) => p.x);
-      const ys = pts.map((p) => p.y);
-      const x0 = Math.min(...xs) - 10;
-      const x1 = Math.max(...xs) + 10;
-      const y0 = Math.min(...ys) - 10;
-      const y1 = Math.max(...ys) + 10;
-      ctx.beginPath();
-      for (let k = x0 - (y1 - y0); k < x1; k += 7) {
-        ctx.moveTo(k, y1);
-        ctx.lineTo(k + (y1 - y0), y0);
-      }
-      ctx.stroke();
-      ctx.restore();
-      this.path(pts);
-      ctx.strokeStyle = '#3a3f4b';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-  }
-
-  private openingRect(o: Opening, w: Wall, extra: number, depth: number): Pt[] {
-    const d = wallDir(w);
-    const n = { x: -d.y, y: d.x };
-    const c = { x: w.a.x + d.x * o.pos, y: w.a.y + d.y * o.pos };
-    const hw = o.width / 2 + extra;
-    const ht = depth / 2;
-    return [
-      { x: c.x - d.x * hw + n.x * ht, y: c.y - d.y * hw + n.y * ht },
-      { x: c.x + d.x * hw + n.x * ht, y: c.y + d.y * hw + n.y * ht },
-      { x: c.x + d.x * hw - n.x * ht, y: c.y + d.y * hw - n.y * ht },
-      { x: c.x - d.x * hw - n.x * ht, y: c.y - d.y * hw - n.y * ht },
-    ].map((p) => this.screen(p));
-  }
-
-  private drawOpening(o: Opening): void {
-    const w = this.store.wall(o.wallId);
-    if (!w) return;
-    const { ctx } = this;
-    const selected = this.isSelected('opening', o.id);
-    const d = wallDir(w);
-    const n = { x: -d.y, y: d.x };
-
-    this.path(this.openingRect(o, w, 0, w.thickness + 0.002));
-    ctx.fillStyle = COLORS.hole;
-    ctx.fill();
-
-    ctx.strokeStyle = selected ? COLORS.sel : COLORS.wall;
-    ctx.lineWidth = selected ? 2.5 : 1.5;
-    if (o.kind === 'window') {
-      this.path(this.openingRect(o, w, 0, w.thickness));
-      ctx.stroke();
-      const mid = this.openingRect(o, w, 0, 0.01);
-      ctx.beginPath();
-      ctx.moveTo(mid[0].x, mid[0].y);
-      ctx.lineTo(mid[1].x, mid[1].y);
-      ctx.stroke();
-    } else {
-      const hinge = this.screen({ x: w.a.x + d.x * (o.pos - o.width / 2), y: w.a.y + d.y * (o.pos - o.width / 2) });
-      const tip = this.screen({
-        x: w.a.x + d.x * (o.pos - o.width / 2) + n.x * o.width,
-        y: w.a.y + d.y * (o.pos - o.width / 2) + n.y * o.width,
-      });
-      const a0 = Math.atan2(d.y, d.x);
-      ctx.beginPath();
-      ctx.moveTo(hinge.x, hinge.y);
-      ctx.lineTo(tip.x, tip.y);
-      ctx.stroke();
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(hinge.x, hinge.y, o.width * this.scale, a0, a0 + Math.PI / 2, false);
-      ctx.stroke();
-    }
-  }
-
-  private drawDimension(w: Wall): void {
-    const a = this.screen(w.a);
-    const b = this.screen(w.b);
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len < 40) return;
-    const { ctx } = this;
-    const d = wallDir(w);
-    const n = { x: -d.y, y: d.x };
-    let ang = Math.atan2(b.y - a.y, b.x - a.x);
-    let off = (w.thickness * this.scale) / 2 + 12;
-    if (ang > Math.PI / 2 || ang < -Math.PI / 2) {
-      ang += Math.PI;
-      off = -off;
-    }
-    ctx.save();
-    ctx.translate((a.x + b.x) / 2 + n.x * off, (a.y + b.y) / 2 + n.y * off);
-    ctx.rotate(ang);
-    ctx.fillStyle = COLORS.text;
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${wallLength(w).toFixed(2)} m`, 0, 0);
-    ctx.restore();
-  }
-
-  private dot(p: Pt, r: number, fill: string, stroke: string): void {
-    const s = this.screen(p);
-    const { ctx } = this;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-
-  private drawTools(): void {
-    const { ctx } = this;
-    // guides d'alignement
-    if (this.guides.length) {
-      ctx.save();
-      ctx.strokeStyle = COLORS.guide;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([5, 4]);
-      for (const [a, b] of this.guides) {
-        const p = this.screen(a);
-        const q = this.screen(b);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(q.x, q.y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    if (this.tool === 'wall' && this.cursor) {
-      this.dot(this.cursor, 4, COLORS.sel, '#fff');
-      if (this.start) {
-        const typedLen = this.typedLength();
-        let end = this.cursor;
-        if (typedLen) {
-          const dx = end.x - this.start.x;
-          const dy = end.y - this.start.y;
-          const l = Math.hypot(dx, dy) || 1;
-          end = { x: this.start.x + (dx / l) * typedLen, y: this.start.y + (dy / l) * typedLen };
-        }
-        const a = this.screen(this.start);
-        const b = this.screen(end);
-        ctx.strokeStyle = COLORS.preview;
-        ctx.lineWidth = DEFAULTS.thickness * this.scale;
-        ctx.lineCap = 'butt';
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        const len = Math.hypot(end.x - this.start.x, end.y - this.start.y);
-        const label = this.typed ? `${this.typed} → ${typedLen.toFixed(2)} m` : `${len.toFixed(2)} m`;
-        ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.fillStyle = COLORS.sel;
-        ctx.textAlign = 'left';
-        ctx.fillText(label, b.x + 12, b.y - 12);
-      }
-    }
-    if (this.tool === 'dimension' && this.cursor) {
-      this.dot(this.cursor, 4, COLORS.dim, '#fff');
-      if (this.dimA) {
-        const b = this.dimB ?? this.cursor;
-        const off = this.dimB ? this.offsetFor(this.dimA, this.dimB, this.cursor) : 0;
-        if (Math.hypot(b.x - this.dimA.x, b.y - this.dimA.y) > 1e-3) {
-          this.drawManualDim({ id: '', a: this.dimA, b, offset: off }, false, true);
-        }
-      }
-    }
-    if (this.tool === 'section' && this.cursor) {
-      this.dot(this.cursor, 4, COLORS.section, '#fff');
-      if (this.secA) {
-        const b = this.secB ?? this.cursor;
-        if (Math.hypot(b.x - this.secA.x, b.y - this.secA.y) > 1e-3) {
-          // tant que le 2e point n'est pas posé, on regarde « vers le haut » de l'écran par défaut
-          const toward = this.secB ? this.cursor : { x: (this.secA.x + b.x) / 2, y: Math.min(this.secA.y, b.y) - 1 };
-          const [a, bb] = this.sectionEnds(this.secA, b, toward);
-          this.drawSection({ id: '', name: '', a, b: bb }, false, true);
-        }
-      }
-    }
-    if (this.tool === 'calibrate' && this.cursor) {
-      this.dot(this.cursor, 4, COLORS.guide, '#fff');
-      if (this.calA) {
-        const a = this.screen(this.calA);
-        const b = this.screen(this.cursor);
-        ctx.strokeStyle = COLORS.guide;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        this.dot(this.calA, 4, COLORS.guide, '#fff');
-      }
-    }
-    if (this.tool === 'item' && this.cursor) {
-      const e = catalogEntry(this.itemType);
-      const pos = this.placeItem(this.cursor, e.type, e.w, e.d, this.previewRot);
-      this.drawShapes(symbol(e.type, e.w, e.d), pos, pos.rot, COLORS.sel, 0.75);
-    }
-    if (this.preview && (this.tool === 'door' || this.tool === 'window')) {
-      const { wall, pos } = this.preview;
-      const d = DEFAULTS[this.tool];
-      const o: Opening = {
-        id: '',
-        wallId: wall.id,
-        pos,
-        width: d.width,
-        height: d.height,
-        sill: d.sill,
-        kind: this.tool,
-      };
-      clampOpening(wall, o);
-      this.path(this.openingRect(o, wall, 0, wall.thickness));
-      ctx.fillStyle = COLORS.preview;
-      ctx.fill();
-    }
-    if (this.drag?.kind === 'marquee') {
-      const a = this.screen(this.drag.start);
-      const b = this.screen(this.drag.end);
-      ctx.fillStyle = 'rgba(47,123,255,0.08)';
-      ctx.strokeStyle = COLORS.sel;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 3]);
-      ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-      ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-      ctx.setLineDash([]);
-    }
+    this.painter.draw();
   }
 }

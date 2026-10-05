@@ -33,9 +33,14 @@ Sous Ubuntu 24.04, le bac à sable de Chromium est refusé par AppArmor pour un 
 
 ## Structure
 
-- `src/model.ts` : modèle, validation, historique d'annulation
+- `src/model.ts` : modèle, validation et migration du format (`FORMAT_VERSION`), historique d'annulation
 - `src/rooms.ts`, `src/autodims.ts` : détection des pièces, cotation automatique
-- `src/plan2d.ts`, `src/view3d.ts`, `src/elevation.ts` : vues plan, 3D, élévations
+- `src/plan2d.ts` (interaction), `src/plan2d-draw.ts` (rendu), `src/view3d.ts`, `src/elevation.ts` : vues plan, 3D, élévations
 - `src/pdf.ts` : export PDF
+- `src/main.ts` : assemblage ; `src/ui/` : un module par panneau (`ctx` objets partagés, `persistence` sauvegarde auto, `files` projets, `props` propriétés, `photos`, `elev`, `pdf`, etc.). Chaque module expose une fonction `initXxx()` appelée par `main.ts`.
 - `electron/` : processus principal et pont `preload`
 - `tests/` : tests Vitest
+
+## Qualité
+
+`npm run check` lance les types, ESLint et les tests ; `npm run format` applique Prettier.
