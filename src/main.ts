@@ -313,10 +313,10 @@ if (desktop) {
 
 // ---------- vue 3D ----------
 view3d.onMode = (m) => {
-  document.querySelectorAll<HTMLButtonElement>('#cam button').forEach((b) => b.classList.toggle('active', b.dataset.cam === (m === 'walk' ? 'walk' : 'orbit')));
+  document.querySelectorAll<HTMLButtonElement>('#cam button[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === (m === 'walk' ? 'walk' : 'orbit')));
   $('walk-hint').hidden = m !== 'walk';
 };
-document.querySelectorAll<HTMLButtonElement>('#cam button').forEach((b) =>
+document.querySelectorAll<HTMLButtonElement>('#cam button[data-cam]').forEach((b) =>
   b.addEventListener('click', () => {
     const c = b.dataset.cam;
     if (c === 'walk') view3d.setMode('walk');
@@ -324,6 +324,90 @@ document.querySelectorAll<HTMLButtonElement>('#cam button').forEach((b) =>
     else view3d.fit();
   }),
 );
+
+// ---------- vues 3D mémorisées ----------
+const SHOT_PX = 1600;
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+$('cam-png').addEventListener('click', () => {
+  const c = view3d.capture(2400);
+  if (!c) return alert("La vue 3D n'est pas affichée.");
+  download('vue-3d.png', c.toDataURL('image/png'));
+});
+
+$('cam-save').addEventListener('click', () => {
+  const c = view3d.capture(SHOT_PX);
+  if (!c) return alert("La vue 3D n'est pas affichée.");
+  const id = addImage(c.toDataURL('image/jpeg', 0.9));
+  const st = store.doc.settings;
+  const { pos, target } = view3d.pose();
+  edit(() => {
+    store.doc.shots.push({
+      id: uid(),
+      name: `Vue ${store.doc.shots.length + 1}`,
+      imageId: id,
+      pos,
+      target,
+      levelId: store.level.id,
+      render: st.render,
+      showAllLevels: st.showAllLevels,
+      hour: st.hour,
+      sun: st.date,
+      created: today(),
+    });
+  });
+  $<HTMLDetailsElement>('shots-panel').open = true;
+});
+
+/** Retrouve la prise de vue : niveau, rendu, soleil et caméra. */
+function gotoShot(id: string): void {
+  const shot = store.doc.shots.find((x) => x.id === id);
+  if (!shot) return;
+  if (view === '2d' || view === 'elev') setView('split');
+  const st = store.doc.settings;
+  Object.assign(st, { render: shot.render, showAllLevels: shot.showAllLevels, hour: shot.hour, date: shot.sun });
+  plan.select(null);
+  if (store.doc.levels.some((l) => l.id === shot.levelId)) store.levelId = shot.levelId;
+  store.emit();
+  view3d.setPose(shot.pos, shot.target);
+}
+
+let shotsSig = '';
+function renderShots(): void {
+  const shots = store.doc.shots;
+  const sig = JSON.stringify(shots.map((x) => [x.id, x.name, x.imageId, !!store.images[x.imageId]]));
+  if (sig === shotsSig) return;
+  shotsSig = sig;
+  $('shots-count').textContent = shots.length ? `(${shots.length})` : '';
+  const box = $('shots');
+  box.className = 'shots';
+  box.replaceChildren();
+  for (const x of shots) {
+    const card = document.createElement('div');
+    card.className = 'shot';
+    const b = document.createElement('button');
+    b.title = 'Retrouver cette vue';
+    const src = store.images[x.imageId];
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      b.append(img);
+    }
+    b.addEventListener('click', () => gotoShot(x.id));
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.value = x.name;
+    name.title = 'Nom de la vue';
+    name.addEventListener('change', () => name.value.trim() && edit(() => (x.name = name.value.trim())));
+    const del = button('Supprimer', () => edit(() => store.removeShot(x.id)), 'del');
+    card.append(b, name, del);
+    box.append(card);
+  }
+}
 
 // ---------- export PDF ----------
 const pdfDlg = $<HTMLDialogElement>('pdfdlg');
@@ -333,6 +417,7 @@ const pdfLevels = $<HTMLSelectElement>('pdf-levels');
 const pdfError = $('pdf-error');
 const pdfDims = $<HTMLSelectElement>('pdf-dims');
 const pdfPhotos = $<HTMLInputElement>('pdf-photos');
+const pdfShots = $<HTMLInputElement>('pdf-shots');
 
 const pdfPageLevels = () =>
   pdfLevels.value === 'all' ? sortedLevels(store.doc).filter((l) => l.walls.length || l.items.length) : [store.level];
@@ -360,6 +445,8 @@ $('pdf').addEventListener('click', () => {
   const hasPhotos = store.doc.levels.some((l) => l.photos.length);
   pdfPhotos.disabled = !hasPhotos;
   if (!hasPhotos) pdfPhotos.checked = false;
+  pdfShots.disabled = !store.doc.shots.length;
+  if (!store.doc.shots.length) pdfShots.checked = false;
   $<HTMLInputElement>('pdf-sections').disabled = !store.doc.levels.some((l) => l.walls.length);
   fillScales();
   pdfDlg.showModal();
@@ -386,6 +473,24 @@ async function reportPhotos(levels: Level[]): Promise<PdfPhoto[]> {
     }
   }
   return out.sort((a, b) => a.num - b.num);
+}
+
+/** Vues 3D mémorisées, décodées pour connaître leurs proportions. */
+async function reportShots(): Promise<PdfPhoto[]> {
+  const out: PdfPhoto[] = [];
+  for (const [i, x] of store.doc.shots.entries()) {
+    const src = store.images[x.imageId];
+    if (!src) continue;
+    try {
+      const img = await loadImage(src);
+      const level = store.doc.levels.find((l) => l.id === x.levelId);
+      const place = store.doc.levels.length > 1 && level ? `${x.name} (${level.name})` : x.name;
+      out.push({ num: i + 1, dataUrl: src, w: img.naturalWidth, h: img.naturalHeight, place, caption: '', date: x.created });
+    } catch {
+      /* image illisible : ignorée */
+    }
+  }
+  return out;
 }
 
 $('pdf-go').addEventListener('click', async (e) => {
@@ -420,6 +525,7 @@ $('pdf-go').addEventListener('click', async (e) => {
   go.disabled = true;
   try {
     const photos = pdfPhotos.checked ? await reportPhotos(pages.map((p) => p.level)) : undefined;
+    const shots = pdfShots.checked ? await reportShots() : undefined;
     const err = exportPdf(pages, {
       title: $<HTMLInputElement>('pdf-title').value.trim(),
       scale: parseInt(pdfScale.value, 10),
@@ -429,6 +535,7 @@ $('pdf-go').addEventListener('click', async (e) => {
       levelNames: multi,
       photoNumbers: photos?.length ? photoNumbers(store.doc) : undefined,
       sections: store.doc.sections,
+      shots,
       views,
       photos,
     });
@@ -1496,6 +1603,7 @@ function refresh(): void {
   if (!busy($('render-props'))) renderRenderProps();
   renderSummary();
   renderPhotos();
+  renderShots();
   refreshElev();
   autoSel.value = store.doc.settings.autoDims;
   ($('undo') as HTMLButtonElement).disabled = !store.canUndo;

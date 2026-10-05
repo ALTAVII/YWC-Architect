@@ -75,6 +75,8 @@
           <button data-cam="orbit" class="active">Perspective</button>
           <button data-cam="top">Dessus</button>
           <button data-cam="walk">Visite</button>
+          <button id="cam-png" title="Enregistrer la vue 3D en image haute définition (PNG)">Image PNG</button>
+          <button id="cam-save" title="Mémoriser cette vue dans le projet (panneau « Vues 3D », PDF)">+ Mémoriser</button>
         </div>
         <div id="walk-hint" hidden>Cliquez dans la vue pour visiter · ZQSD / WASD / flèches · Maj : courir · Échap : libérer la souris</div>
       </section>
@@ -106,6 +108,11 @@
         <details open>
           <summary>Propriétés</summary>
           <div id="props"><p class="muted">Rien de sélectionné.</p></div>
+        </details>
+        <details id="shots-panel">
+          <summary>Vues 3D <span id="shots-count" class="count"></span></summary>
+          <p class="muted small">Mémorisez des « photos » du rendu 3D (bouton <b>+ Mémoriser</b> au-dessus de la vue). Un clic retrouve l'angle, le niveau et le soleil de la prise de vue.</p>
+          <div id="shots"></div>
         </details>
         <details id="photos-panel">
           <summary>Photos <span id="photos-count" class="count"></span></summary>
@@ -165,6 +172,7 @@
         </label>
         <label class="row"><span>Élévations des pièces</span><input id="pdf-elev" type="checkbox" /></label>
         <label class="row"><span>Coupes et façades</span><input id="pdf-sections" type="checkbox" /></label>
+        <label class="row"><span>Vues 3D mémorisées</span><input id="pdf-shots" type="checkbox" /></label>
         <label class="row"><span>Reportage photo</span><input id="pdf-photos" type="checkbox" /></label>
         <p id="pdf-error" class="error" hidden></p>
         <div class="actions">

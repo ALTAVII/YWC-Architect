@@ -121,6 +121,47 @@ export class View3D {
     this.camera.position.set(b.cx + b.size * 0.9, y + b.size * 0.9 + 2, b.cz + b.size * 1.1);
   }
 
+  /** Position de la caméra et point regardé (en visite, 3 m devant). */
+  pose(): { pos: [number, number, number]; target: [number, number, number] } {
+    const p = this.camera.position;
+    let t = this.controls.target.clone();
+    if (this.mode === 'walk') {
+      const dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+      t = p.clone().addScaledVector(dir, 3);
+    }
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    return { pos: [r(p.x), r(p.y), r(p.z)], target: [r(t.x), r(t.y), r(t.z)] };
+  }
+
+  setPose(pos: [number, number, number], target: [number, number, number]): void {
+    this.setMode('orbit');
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+  }
+
+  /**
+   * Image de la vue actuelle, rendue en haute définition (largeur `width` px, au plus 4096) ;
+   * null si le volet 3D n'est pas affiché.
+   */
+  capture(width: number): HTMLCanvasElement | null {
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    if (!w || !h) return null;
+    const r = this.renderer;
+    const before = r.getPixelRatio();
+    r.setPixelRatio(Math.min(4096 / Math.max(w, h), width / w));
+    r.render(this.scene, this.camera);
+    const out = document.createElement('canvas');
+    out.width = r.domElement.width;
+    out.height = r.domElement.height;
+    out.getContext('2d')!.drawImage(r.domElement, 0, 0);
+    r.setPixelRatio(before);
+    r.render(this.scene, this.camera);
+    return out;
+  }
+
   /** Vue de dessus, plein cadre. */
   top(): void {
     this.setMode('orbit');

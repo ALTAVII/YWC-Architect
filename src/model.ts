@@ -110,6 +110,24 @@ export interface Photo {
   dir?: number;
 }
 
+/** Vue 3D mémorisée : image + position de la caméra et réglages d'affichage pour la retrouver. */
+export interface Shot3D {
+  id: string;
+  name: string;
+  /** clé dans Store.images (JPEG) */
+  imageId: string;
+  pos: [number, number, number];
+  target: [number, number, number];
+  levelId: string;
+  render: 'phases' | 'final';
+  showAllLevels: boolean;
+  hour: number;
+  /** réglage de date du soleil, 'MM-JJ' */
+  sun: string;
+  /** date de création 'AAAA-MM-JJ' */
+  created: string;
+}
+
 export interface Level {
   id: string;
   name: string;
@@ -148,6 +166,7 @@ export type AutoDims = 'none' | 'interior' | 'exterior' | 'all';
 export interface Project {
   levels: Level[];
   sections: Section[];
+  shots: Shot3D[];
   settings: Settings;
 }
 
@@ -206,7 +225,8 @@ export function normalize(raw: any): Project {
       : [];
   if (!levels.length) levels.push(newLevel('Rez-de-chaussée', 0));
   const sections: Section[] = Array.isArray(r.sections) ? r.sections : [];
-  return { levels, sections, settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } };
+  const shots: Shot3D[] = Array.isArray(r.shots) ? r.shots : [];
+  return { levels, sections, shots, settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } };
 }
 
 export const statusOf = (o: { status?: Status }): Status => o.status ?? 'existing';
@@ -421,6 +441,7 @@ export class Store {
   /** Images utilisées par le document (plans de fond, photos). */
   imageIds(): Set<string> {
     const used = new Set<string>();
+    for (const s of this.doc.shots) used.add(s.imageId);
     for (const l of this.doc.levels) {
       if (l.background) used.add(l.background.imageId);
       for (const ph of l.photos) used.add(ph.imageId);
@@ -508,6 +529,10 @@ export class Store {
 
   section(id: string): Section | undefined {
     return this.doc.sections.find((s) => s.id === id);
+  }
+
+  removeShot(id: string): void {
+    this.doc.shots = this.doc.shots.filter((s) => s.id !== id);
   }
 
   removeSection(id: string): void {

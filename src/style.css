@@ -114,7 +114,7 @@ label.inline { display: flex; align-items: center; gap: 6px; color: var(--muted)
   font-weight: 600;
   pointer-events: none;
 }
-.overlay { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; z-index: 1; }
+.overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 1; }
 .overlay button { background: rgba(255, 255, 255, 0.9); color: #1d2330; border-color: #cfd3da; }
 .overlay button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
@@ -169,6 +169,12 @@ label.inline { display: flex; align-items: center; gap: 6px; color: var(--muted)
   text-align: center;
 }
 .photos button.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 8px; }
+.shot { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.shot > button { padding: 0; overflow: hidden; border-radius: 6px; background: #e4e6ea; aspect-ratio: 16 / 10; }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot input[type='text'] { width: 100%; min-width: 0; padding: 2px 5px; font-size: 12px; }
+.shot .del { font-size: 11px; padding: 1px 6px; color: #d9473f; }
 .photo-preview { width: 100%; max-height: 220px; object-fit: contain; display: block; border-radius: 6px; background: #e4e6ea; cursor: zoom-in; margin-bottom: 8px; }
 textarea {
   width: 100%;

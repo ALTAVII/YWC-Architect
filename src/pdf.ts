@@ -46,6 +46,8 @@ export interface PdfOptions {
   photoNumbers?: Map<string, number>;
   /** coupes, façades et élévations, mises en page à la suite des plans (une échelle par groupe) */
   views?: ViewGroup[];
+  /** vues 3D mémorisées, avant le reportage photo */
+  shots?: PdfPhoto[];
   /** reportage photo, à la fin */
   photos?: PdfPhoto[];
 }
@@ -186,7 +188,16 @@ export function exportPdf(pages: PdfPage[], opts: PdfOptions): string | null {
     const err = drawViews(sheet, g.drawings, g.title, opts);
     if (err) return err;
   }
-  if (opts.photos?.length) drawPhotos(sheet, opts.photos, opts);
+  if (opts.shots?.length) {
+    const n = opts.shots.length;
+    const cfg = { cols: 1, rows: 2, badge: false, title: `Vues 3D — ${opts.title || 'Projet'}`, count: `${n} vue${n > 1 ? 's' : ''}` };
+    drawPhotos(sheet, opts.shots, opts, cfg);
+  }
+  if (opts.photos?.length) {
+    const n = opts.photos.length;
+    const cfg = { cols: 2, rows: 3, badge: true, title: `Reportage photo — ${opts.title || 'Projet'}`, count: `${n} photo${n > 1 ? 's' : ''}` };
+    drawPhotos(sheet, opts.photos, opts, cfg);
+  }
   if (!out.doc) return 'Rien à exporter.';
 
   const name = (opts.title || 'plan').replace(/[^\w\-À-ÿ ]+/g, '').trim().replace(/\s+/g, '-') || 'plan';
@@ -796,24 +807,30 @@ const frDate = (iso: string) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
-/** Photos 2 par rangée, 3 rangées par page (portrait), avec numéro, pièce, date et légende. */
-function drawPhotos(sheet: (landscape: boolean) => jsPDF, photos: PdfPhoto[], opts: PdfOptions): void {
+interface GridCfg {
+  cols: number;
+  rows: number;
+  /** numéro (pastille et « 1. » devant le titre) : photos du plan, pas les vues 3D */
+  badge: boolean;
+  title: string;
+  count: string;
+}
+
+/** Images en grille (portrait) avec titre, date et légende. */
+function drawPhotos(sheet: (landscape: boolean) => jsPDF, photos: PdfPhoto[], opts: PdfOptions, cfg: GridCfg): void {
   const [pw, ph] = SIZES[opts.format];
-  const cols = 2;
-  const rows = 3;
+  const { cols, rows } = cfg;
   const gap = 6;
   const capH = 13;
   const areaH = ph - 2 * MARGIN - SHEET_H - 4;
   const cw = (pw - 2 * MARGIN - gap * (cols - 1)) / cols;
   const ch = (areaH - gap * (rows - 1)) / rows;
-  const title = `Reportage photo — ${opts.title || 'Projet'}`;
-  const count = `${photos.length} photo${photos.length > 1 ? 's' : ''}`;
   let doc: jsPDF | null = null;
   photos.forEach((p, i) => {
     const slot = i % (cols * rows);
     if (slot === 0 || !doc) {
       doc = sheet(false);
-      sheetFrame(doc, pw, ph, title, count);
+      sheetFrame(doc, pw, ph, cfg.title, cfg.count);
     }
     const cx = MARGIN + (slot % cols) * (cw + gap);
     const cy = MARGIN + Math.floor(slot / cols) * (ch + gap);
@@ -827,18 +844,21 @@ function drawPhotos(sheet: (landscape: boolean) => jsPDF, photos: PdfPhoto[], op
     doc.setDrawColor(190);
     doc.setLineWidth(0.1);
     doc.rect(ix, iy, w, h);
-    // numéro, comme sur le plan
-    doc.setFillColor(232, 131, 58);
-    doc.setDrawColor(255, 255, 255);
-    doc.setLineWidth(0.3);
-    doc.circle(ix + 4, iy + 4, 3, 'FD');
+    if (cfg.badge) {
+      // numéro, comme sur le plan
+      doc.setFillColor(232, 131, 58);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.3);
+      doc.circle(ix + 4, iy + 4, 3, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(String(p.num), ix + 4, iy + 5.1, { align: 'center' });
+    }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(255, 255, 255);
-    doc.text(String(p.num), ix + 4, iy + 5.1, { align: 'center' });
     doc.setTextColor(29, 35, 48);
     doc.setFontSize(8.5);
-    const head = `${p.num}. ${p.place}${p.date ? ` — ${frDate(p.date)}` : ''}`;
+    const head = `${cfg.badge ? `${p.num}. ` : ''}${p.place}${p.date ? ` — ${frDate(p.date)}` : ''}`;
     doc.text(doc.splitTextToSize(head, cw)[0], cx, cy + ih + 4.5);
     if (p.caption) {
       doc.setFont('helvetica', 'normal');
