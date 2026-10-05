@@ -128,10 +128,22 @@ ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Ouvrir un projet', filters: FILTERS, properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
-  return { path: p, text: await fs.readFile(p, 'utf8') };
+  try {
+    return { path: p, text: await fs.readFile(p, 'utf8') };
+  } catch (e) {
+    dialog.showErrorBox('Ouverture impossible', `${p}
+
+${e.message}`);
+    return null;
+  }
 });
 
+/** chemin de projet acceptable : absolu, avec l'extension d'un projet (la page ne peut pas écrire ailleurs) */
+const isProjectPath = (p) => typeof p === 'string' && path.isAbsolute(p) && /.(ywc|json)$/i.test(p);
+
 ipcMain.handle('file:save', async (_e, { text, path: p, saveAs, name }) => {
+  if (typeof text !== 'string') throw new Error('contenu invalide');
+  if (!isProjectPath(p)) p = null;
   let target = saveAs ? null : p;
   if (!target) {
     const r = await dialog.showSaveDialog(win, {
@@ -145,8 +157,13 @@ ipcMain.handle('file:save', async (_e, { text, path: p, saveAs, name }) => {
   }
   // écriture dans un fichier temporaire puis renommage : pas de projet à moitié écrit en cas de coupure
   const tmp = `${target}.tmp`;
-  await fs.writeFile(tmp, text, 'utf8');
-  await fs.rename(tmp, target);
+  try {
+    await fs.writeFile(tmp, text, 'utf8');
+    await fs.rename(tmp, target);
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw e;
+  }
   app.addRecentDocument(target);
   return target;
 });

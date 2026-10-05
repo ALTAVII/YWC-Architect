@@ -198,35 +198,177 @@ export function newLevel(name: string, elevation: number, height = DEFAULTS.heig
   return { id: uid(), name, elevation, height, walls: [], openings: [], dimensions: [], labels: [], items: [], photos: [] };
 }
 
-function normalizeLevel(l: Partial<Level>, i: number): Level {
+// ---------- validation des données lues (fichier .ywc, stockage local) ----------
+// Les entrées invalides sont écartées plutôt que de planter plus loin ; les champs facultatifs
+// mal typés sont ignorés.
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const num = (v: unknown, d: number): number => (isNum(v) ? v : d);
+const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
+const pt = (v: unknown): Pt | null => (isRec(v) && isNum(v.x) && isNum(v.y) ? { x: v.x, y: v.y } : null);
+const STATUSES: readonly string[] = ['existing', 'demolish', 'new'];
+const status = (v: unknown): Status | undefined => (typeof v === 'string' && STATUSES.includes(v) ? (v as Status) : undefined);
+const list = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : []);
+/** applique `f` à chaque entrée valide (f retourne null pour écarter) */
+const each = <T>(v: unknown, f: (r: Rec) => T | null): T[] => list(v).map(f).filter((x): x is T => x !== null);
+
+function wallOf(r: Rec): Wall | null {
+  const a = pt(r.a);
+  const b = pt(r.b);
+  if (!a || !b) return null;
+  return { id: str(r.id, uid()), a, b, thickness: num(r.thickness, DEFAULTS.thickness), height: num(r.height, DEFAULTS.height), status: status(r.status) };
+}
+
+function openingOf(r: Rec): Opening | null {
+  if (typeof r.wallId !== 'string' || (r.kind !== 'door' && r.kind !== 'window')) return null;
+  const d = DEFAULTS[r.kind];
   return {
-    id: l.id ?? uid(),
-    name: l.name ?? (i === 0 ? 'Rez-de-chaussée' : `Niveau ${i}`),
-    elevation: l.elevation ?? 0,
-    height: l.height ?? DEFAULTS.height,
-    walls: l.walls ?? [],
-    openings: l.openings ?? [],
-    dimensions: l.dimensions ?? [],
-    labels: l.labels ?? [],
-    items: l.items ?? [],
-    photos: l.photos ?? [],
-    background: l.background,
+    id: str(r.id, uid()),
+    wallId: r.wallId,
+    pos: num(r.pos, 0),
+    width: num(r.width, d.width),
+    height: num(r.height, d.height),
+    sill: num(r.sill, d.sill),
+    kind: r.kind,
   };
 }
 
-/** Accepte l'ancien format (un seul plan) comme le nouveau (niveaux). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function normalize(raw: any): Project {
-  const r = raw ?? {};
+function dimensionOf(r: Rec): Dimension | null {
+  const a = pt(r.a);
+  const b = pt(r.b);
+  return a && b ? { id: str(r.id, uid()), a, b, offset: num(r.offset, 0) } : null;
+}
+
+function labelOf(r: Rec): RoomLabel | null {
+  const p = pt(r.p);
+  if (!p) return null;
+  return {
+    id: str(r.id, uid()),
+    p,
+    name: str(r.name, ''),
+    floor: typeof r.floor === 'string' ? r.floor : undefined,
+    wallColor: typeof r.wallColor === 'string' ? r.wallColor : undefined,
+  };
+}
+
+function itemOf(r: Rec): Item | null {
+  if (typeof r.type !== 'string' || !isNum(r.x) || !isNum(r.y)) return null;
+  return {
+    id: str(r.id, uid()),
+    type: r.type,
+    x: r.x,
+    y: r.y,
+    rot: num(r.rot, 0),
+    w: num(r.w, 1),
+    d: num(r.d, 1),
+    h: num(r.h, 1),
+    elev: num(r.elev, 0),
+    color: typeof r.color === 'string' ? r.color : undefined,
+    status: status(r.status),
+  };
+}
+
+function photoOf(r: Rec): Photo | null {
+  const p = pt(r.p);
+  if (!p || typeof r.imageId !== 'string') return null;
+  return {
+    id: str(r.id, uid()),
+    p,
+    imageId: r.imageId,
+    caption: str(r.caption, ''),
+    date: typeof r.date === 'string' ? r.date : undefined,
+    dir: isNum(r.dir) ? r.dir : undefined,
+  };
+}
+
+function backgroundOf(v: unknown): Background | undefined {
+  if (!isRec(v) || typeof v.imageId !== 'string' || !isNum(v.mpp) || v.mpp <= 0) return undefined;
+  return {
+    imageId: v.imageId,
+    x: num(v.x, 0),
+    y: num(v.y, 0),
+    mpp: v.mpp,
+    pw: num(v.pw, 1),
+    ph: num(v.ph, 1),
+    opacity: num(v.opacity, 0.5),
+  };
+}
+
+function sectionOf(r: Rec): Section | null {
+  const a = pt(r.a);
+  const b = pt(r.b);
+  return a && b ? { id: str(r.id, uid()), name: str(r.name, 'A'), a, b } : null;
+}
+
+const tuple3 = (v: unknown): [number, number, number] | null =>
+  Array.isArray(v) && v.length === 3 && v.every(isNum) ? [v[0], v[1], v[2]] : null;
+
+function shotOf(r: Rec): Shot3D | null {
+  const pos = tuple3(r.pos);
+  const target = tuple3(r.target);
+  if (!pos || !target || typeof r.imageId !== 'string') return null;
+  return {
+    id: str(r.id, uid()),
+    name: str(r.name, 'Vue'),
+    imageId: r.imageId,
+    pos,
+    target,
+    levelId: str(r.levelId, ''),
+    render: r.render === 'final' ? 'final' : 'phases',
+    showAllLevels: r.showAllLevels === true,
+    hour: num(r.hour, DEFAULT_SETTINGS.hour),
+    sun: str(r.sun, DEFAULT_SETTINGS.date),
+    created: str(r.created, ''),
+  };
+}
+
+const AUTODIMS: readonly string[] = ['none', 'interior', 'exterior', 'all'];
+
+function settingsOf(v: unknown): Settings {
+  const r = isRec(v) ? v : {};
+  const d = DEFAULT_SETTINGS;
+  return {
+    north: num(r.north, d.north),
+    latitude: num(r.latitude, d.latitude),
+    date: str(r.date, d.date),
+    hour: num(r.hour, d.hour),
+    showAllLevels: typeof r.showAllLevels === 'boolean' ? r.showAllLevels : d.showAllLevels,
+    render: r.render === 'final' ? 'final' : 'phases',
+    autoDims: typeof r.autoDims === 'string' && AUTODIMS.includes(r.autoDims) ? (r.autoDims as AutoDims) : d.autoDims,
+  };
+}
+
+function normalizeLevel(l: Rec, i: number): Level {
+  const walls = each(l.walls, wallOf);
+  const ids = new Set(walls.map((w) => w.id));
+  return {
+    id: str(l.id, uid()),
+    name: str(l.name, i === 0 ? 'Rez-de-chaussée' : `Niveau ${i}`),
+    elevation: num(l.elevation, 0),
+    height: num(l.height, DEFAULTS.height),
+    walls,
+    // une ouverture dont le mur a disparu ne peut plus être placée
+    openings: each(l.openings, openingOf).filter((o) => ids.has(o.wallId)),
+    dimensions: each(l.dimensions, dimensionOf),
+    labels: each(l.labels, labelOf),
+    items: each(l.items, itemOf),
+    photos: each(l.photos, photoOf),
+    background: backgroundOf(l.background),
+  };
+}
+
+/** Accepte l'ancien format (un seul plan) comme le nouveau (niveaux) ; tolère des données incomplètes ou mal typées. */
+export function normalize(raw: unknown): Project {
+  const r: Rec = isRec(raw) ? raw : {};
   const levels: Level[] = Array.isArray(r.levels)
-    ? r.levels.map((l: Partial<Level>, i: number) => normalizeLevel(l, i))
+    ? list(r.levels).map(normalizeLevel)
     : Array.isArray(r.walls)
-      ? [normalizeLevel({ walls: r.walls, openings: r.openings, dimensions: r.dimensions, labels: r.labels }, 0)]
+      ? [normalizeLevel(r, 0)]
       : [];
   if (!levels.length) levels.push(newLevel('Rez-de-chaussée', 0));
-  const sections: Section[] = Array.isArray(r.sections) ? r.sections : [];
-  const shots: Shot3D[] = Array.isArray(r.shots) ? r.shots : [];
-  return { levels, sections, shots, settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } };
+  return { levels, sections: each(r.sections, sectionOf), shots: each(r.shots, shotOf), settings: settingsOf(r.settings) };
 }
 
 export const statusOf = (o: { status?: Status }): Status => o.status ?? 'existing';
@@ -429,8 +571,7 @@ export class Store {
   }
 
   /** Remplace tout le document (annulable). */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  load(raw: any, images: Record<string, string> = {}): void {
+  load(raw: unknown, images: Record<string, string> = {}): void {
     this.checkpoint();
     this.doc = normalize(raw);
     this.images = { ...this.images, ...images };

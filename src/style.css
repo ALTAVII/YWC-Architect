@@ -228,3 +228,30 @@ dialog .row input[type='text'], dialog .row select { width: 200px; }
   #side { grid-column: 1; grid-row: 3; }
   #side { border-left: 0; border-top: 1px solid var(--border); max-height: 35vh; }
 }
+
+#storage-warning {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 40px 10px 14px;
+  background: #fff4e5;
+  color: #663c00;
+  border: 1px solid #f0b36b;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  z-index: 1000;
+}
+#storage-warning button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+}

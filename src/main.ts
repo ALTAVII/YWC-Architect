@@ -56,6 +56,15 @@ const view3d = new View3D($('pane3d'), store);
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmt = (n: number, d = 2) => n.toFixed(d);
 
+/** images d'un fichier ou du stockage : seules les images en data URL sont conservées */
+function cleanImages(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof v === 'object' && v !== null) {
+    for (const [k, d] of Object.entries(v)) if (typeof d === 'string' && d.startsWith('data:image/')) out[k] = d;
+  }
+  return out;
+}
+
 // ---------- restauration / sauvegarde auto ----------
 // Le plan est gardé dans le localStorage ; les images (plans de fond, photos) dans IndexedDB,
 // sinon (navigateur sans IndexedDB) dans le localStorage avec le plan, tant que la place suffit.
@@ -66,7 +75,7 @@ try {
   if (saved) {
     const raw = JSON.parse(saved);
     store.doc = normalize(raw);
-    legacy = raw.images ?? {};
+    legacy = cleanImages(raw.images);
     store.images = { ...legacy };
     store.levelId = sortedLevels(store.doc)[0].id;
   }
@@ -74,7 +83,22 @@ try {
   /* stockage indisponible */
 }
 let warnedStorage = false;
-function autosave(): void {
+function warnStorage(): void {
+  if (warnedStorage) return;
+  warnedStorage = true;
+  const bar = document.createElement('div');
+  bar.id = 'storage-warning';
+  bar.setAttribute('role', 'alert');
+  bar.textContent =
+    'Sauvegarde automatique partielle : les images sont trop lourdes pour le stockage du navigateur. Utilisez « Enregistrer » pour ne rien perdre.';
+  const close = document.createElement('button');
+  close.textContent = '×';
+  close.title = 'Fermer';
+  close.onclick = () => bar.remove();
+  bar.append(close);
+  document.body.append(bar);
+}
+function writeAutosave(): void {
   try {
     localStorage.setItem(STORAGE_KEY, idb === 'ok' ? JSON.stringify(store.doc) : store.serialize());
   } catch {
@@ -84,12 +108,24 @@ function autosave(): void {
     } catch {
       /* ignore */
     }
-    if (!warnedStorage) {
-      warnedStorage = true;
-      console.warn('Sauvegarde automatique partielle : les images sont trop lourdes. Utilisez « Enregistrer ».');
-    }
+    warnStorage();
   }
 }
+// la sérialisation complète du plan est regroupée : une seule écriture par rafale de modifications
+let autosaveTimer: number | undefined;
+function autosave(): void {
+  autosaveTimer ??= window.setTimeout(flushAutosave, 400);
+}
+function flushAutosave(): void {
+  if (autosaveTimer === undefined) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = undefined;
+  writeAutosave();
+}
+window.addEventListener('pagehide', flushAutosave);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushAutosave();
+});
 store.subscribe(autosave);
 
 /** images ajoutées pendant la session (à ne pas supprimer au nettoyage) */
@@ -199,7 +235,16 @@ if (desktop) {
     /* stockage indisponible */
   }
 }
-const isDirty = () => JSON.stringify(store.doc) !== savedJson;
+// comparaison mise en cache par version du document (pas de resérialisation à chaque lecture)
+let dirtyVersion = -1;
+let dirtyValue = false;
+const isDirty = (): boolean => {
+  if (dirtyVersion !== store.version) {
+    dirtyVersion = store.version;
+    dirtyValue = JSON.stringify(store.doc) !== savedJson;
+  }
+  return dirtyValue;
+};
 
 function updateTitle(): void {
   if (!desktop) return;
@@ -214,6 +259,7 @@ if (desktop) store.subscribe(updateTitle);
 function markSaved(path: string | null): void {
   filePath = path;
   savedJson = JSON.stringify(store.doc);
+  dirtyVersion = -1;
   try {
     if (path) localStorage.setItem(FILE_KEY, path);
     else localStorage.removeItem(FILE_KEY);
@@ -229,8 +275,9 @@ function loadProject(text: string): boolean {
     const raw = JSON.parse(text);
     if (!Array.isArray(raw.levels) && !Array.isArray(raw.walls)) throw new Error('format');
     plan.select(null);
-    store.load(raw, raw.images ?? {});
-    if (raw.images) storeImages(raw.images);
+    const images = cleanImages(raw.images);
+    store.load(raw, images);
+    storeImages(images);
     plan.fit();
     view3d.fit();
     return true;
