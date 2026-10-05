@@ -1,81 +1,51 @@
-// Modèles 3D de meubles, tous sous licence CC0 :
-//  - réalistes (textures PBR, Poly Haven, polyhaven.com) : fichiers en minuscules/underscores ou « Sofa_01 » ;
-//  - simplifiés (Furniture Kit de Kenney, kenney.nl, voir assets/models/LICENSE.txt) : fichiers en camelCase.
-// Une partie du catalogue utilise ces modèles ; les autres pièces gardent leur modèle dessiné par le code
-// (furniture3d.ts), qui sert aussi de repli tant qu'un modèle charge ou s'il ne se charge pas.
+// Modèles 3D des meubles : Amazon Berkeley Objects (ABO), licence CC BY 4.0 (voir assets/models/CREDITS.md).
+// Un seul jeu de modèles réalistes, de la même chaîne de production (gammes Rivet, Movian, Stone & Beam…),
+// pour le mobilier et la décoration. La cuisine, la salle de bain, l'électroménager et les équipements
+// techniques sont dessinés par le code (furniture3d.ts), dans les mêmes matières.
 // Chaque modèle n'est chargé que lorsqu'une pièce de ce type apparaît dans la vue 3D.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { withEnvironment } from './materials3d';
 import type { Item } from './model';
 
-/** type du catalogue → fichier de src/assets/models (sans extension) */
+/** type du catalogue → identifiant ABO du modèle (fichier src/assets/models/<id>.glb) */
 export const MODEL_OF: Record<string, string> = {
   // séjour
-  sofa: 'Sofa_01',
-  'sofa-2': 'sofa_02',
-  'sofa-corner': 'loungeSofaCorner',
-  armchair: 'modern_arm_chair_01',
-  ottoman: 'Ottoman_01',
-  table: 'table',
-  'dining-table': 'tableCross',
-  'round-table': 'round_wooden_table_01',
-  chair: 'dining_chair_02',
-  'coffee-table': 'modern_coffee_table_01',
-  'tv-unit': 'cabinetTelevision',
-  bookshelf: 'wooden_display_shelves_01',
-  desk: 'desk',
-  sideboard: 'modern_wooden_cabinet',
-  console: 'sideTable',
-  'shoe-rack': 'bookcaseClosed',
-  stool: 'stoolBarSquare',
-  'bar-stool': 'stoolBar',
-  'desk-chair': 'chairDesk',
+  sofa: 'B07B4M6CN1', // Rivet Berkshire, canapé 3 places
+  'sofa-2': 'B07B4ML4BY', // Rivet Edgewest, canapé 2 places
+  'sofa-corner': 'B07BW8PWF6', // Rivet Edgewest, canapé d'angle (méridienne à droite)
+  armchair: 'B07B4GZ675', // Rivet Berkshire, fauteuil
+  ottoman: 'B071PDYXKC', // Rivet Ava, pouf
+  chair: 'B07B83KVGK', // Rivet, chaise en bois naturel
+  'desk-chair': 'B07HSL2HJZ', // Rivet, chaise de bureau pivotante
+  'bar-stool': 'B07HSFJ2PF', // Rivet, tabouret de bar métal noir et chêne
+  'coffee-table': 'B072ZMVR53', // Rivet Hairpin, table basse
+  console: 'B075YQ46KX', // Rivet Industrial, console
+  table: 'B075YQXRJM', // Rivet, table minimaliste en noyer
+  'dining-table': 'B07QGWMTDY', // Rivet Fulton, grande table
+  'round-table': 'B07B78LZQC', // Rivet Ian, table ronde
+  'tv-unit': 'B07HSG5DGP', // Rivet Roxmere, meuble TV
+  bookshelf: 'B07HSCJZQM', // Rivet Roxmere, bibliothèque échelle
+  sideboard: 'B07TR659G8', // Movian Ems, buffet
+  desk: 'B07TP5MKP3', // Movian Ems, bureau
+  'shoe-rack': 'B07GFLD22Q', // Movian Inari, meuble à chaussures
   // chambre
-  'bed-double': 'bedDouble',
-  'bed-140': 'bedDouble',
-  'bed-king': 'bedDouble',
-  'bed-single': 'bedSingle',
-  dresser: 'painted_wooden_cabinet',
-  nightstand: 'side_table_01',
-  'dressing-table': 'sideTableDrawers',
-  'tall-cabinet': 'bookcaseClosedDoors',
-  // cuisine
-  'base-cabinet': 'kitchenCabinet',
-  'wall-cabinet': 'kitchenCabinetUpper',
-  'kitchen-sink': 'kitchenSink',
-  'sink-double': 'kitchenSink',
-  cooktop: 'kitchenStoveElectric',
-  cooker: 'electric_stove',
-  fridge: 'kitchenFridge',
-  'american-fridge': 'kitchenFridgeLarge',
-  freezer: 'kitchenFridgeSmall',
-  island: 'kitchenBar',
-  'range-hood': 'hoodModern',
-  microwave: 'kitchenMicrowave',
-  // salle de bain
-  wc: 'toilet',
-  washbasin: 'bathroomSink',
-  vanity: 'bathroomCabinetDrawer',
-  'double-vanity': 'bathroomCabinetDrawer',
-  shower: 'shower',
-  'walk-in-shower': 'showerRound',
-  bathtub: 'bathtub',
-  'washing-machine': 'washer',
-  dryer: 'dryer',
-  mirror: 'ornate_mirror_01',
-  // éclairage et décoration
-  'wall-light': 'lampWall',
-  light: 'lampSquareCeiling',
-  plant: 'potted_plant_02',
-  'floor-lamp': 'lampRoundFloor',
-  tv: 'televisionModern',
-  rug: 'rugRectangle',
-  'coat-rack': 'coatRackStanding',
-};
-
-/** modèles dont l'avant n'est pas vers +z : rotation (radians, autour de y) qui le remet de face */
-const FRONT_FIX: Record<string, number> = {
-  wooden_display_shelves_01: Math.PI / 2,
+  'bed-double': 'B0719SNKSY', // Rivet West, lit plateforme en chêne
+  'bed-140': 'B0719SNKSY',
+  'bed-king': 'B0719SNKSY',
+  'bed-single': 'B0719SNKSY',
+  nightstand: 'B07177355J', // Rivet West, chevet
+  dresser: 'B071FJR479', // Rivet West, commode 6 tiroirs
+  wardrobe: 'B07GFFPKFV', // Movian Inari, armoire
+  'wardrobe-sliding': 'B07GFSJ69T', // Movian Kolva, placard coulissant
+  // salle de bain, éclairage, décoration
+  mirror: 'B07B92C9WT', // Rivet, miroir cadre noir
+  light: 'B082DPXR2Z', // Rivet, plafonnier dôme noir
+  'wall-light': 'B07HK5CDRQ', // Stone & Beam, applique noire
+  'floor-lamp': 'B073P484RR', // Rivet, lampadaire trépied
+  rug: 'B07HSHMPYW', // Rivet, tapis gris
+  plant: 'B07HSGPBPR', // Rivet Surrey, cache-pot sur pied (le feuillage est dessiné par le code)
+  'coat-rack': 'B01MRT550V', // AmazonBasics, portemanteau mural
 };
 
 /** chargeurs paresseux : chaque fichier devient un petit module qui ne se charge qu'à la demande */
@@ -93,27 +63,6 @@ interface Prepared {
 const cache = new Map<string, Prepared | 'failed'>();
 const pending = new Map<string, Promise<void>>();
 let onReady: () => void = () => {};
-let environment: THREE.Texture | null = null;
-
-const ENV_INTENSITY = 0.6;
-
-function lit(root: THREE.Object3D): void {
-  root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
-      m.envMap = environment;
-      m.envMapIntensity = ENV_INTENSITY;
-      m.needsUpdate = true;
-    }
-  });
-}
-
-/** Éclairage d'ambiance (reflets) des modèles ; null pour le retirer. Appliqué aussi aux modèles chargés plus tard. */
-export function setModelEnvironment(texture: THREE.Texture | null): void {
-  environment = texture;
-  for (const m of cache.values()) if (m !== 'failed') lit(m.root);
-}
 
 /** `fn` est appelée quand un modèle vient d'arriver (pour redessiner la vue). */
 export function onModelsReady(fn: () => void): void {
@@ -127,19 +76,19 @@ async function load(file: string): Promise<void> {
     const buffer = await (await fetch(await src())).arrayBuffer();
     const gltf = await new GLTFLoader().parseAsync(buffer, '');
     const scene = gltf.scene;
-    scene.rotation.y = FRONT_FIX[file] ?? 0;
     scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(scene, true); // précis : tient compte des rotations des pièces du modèle
     const size = box.getSize(new THREE.Vector3());
     const c = box.getCenter(new THREE.Vector3());
     const root = new THREE.Group();
-    scene.position.set(-c.x, -box.min.y, -c.z);
+    scene.position.set(scene.position.x - c.x, scene.position.y - box.min.y, scene.position.z - c.z);
     root.add(scene);
     root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
       // la géométrie est partagée par toutes les copies : la vue ne doit pas la libérer
-      if (o instanceof THREE.Mesh) o.geometry.userData.shared = true;
+      o.geometry.userData.shared = true;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) withEnvironment(m, 0.6);
     });
-    if (environment) lit(root);
     cache.set(file, { root, size });
   } catch {
     cache.set(file, 'failed');
@@ -168,19 +117,26 @@ function tintOf(material: THREE.Material, color: THREE.Color): THREE.Material {
   const key = `${material.uuid}|${color.getHexString()}`;
   let m = tinted.get(key);
   if (!m) {
-    m = material.clone();
+    m = withEnvironment(material.clone());
     (m as THREE.MeshStandardMaterial).color.multiply(color);
     tinted.set(key, m);
   }
   return m;
 }
 
+/** Encombrement à remplir : par défaut celui de la pièce (largeur, hauteur, profondeur). */
+export interface Fit {
+  w: number;
+  h: number;
+  d: number;
+}
+
 /**
- * Modèle de la pièce, mis à l'échelle de ses dimensions (largeur, hauteur, profondeur), ou null s'il n'y en a pas
+ * Modèle de la pièce mis à l'échelle de `fit` (par défaut ses propres dimensions), ou null s'il n'y en a pas
  * (type sans modèle, ou modèle pas encore chargé : le chargement démarre et `onModelsReady` prévient).
  * `override` remplace toutes les matières (phase « à démolir »).
  */
-export function modelFor(it: Item, override?: THREE.Material): THREE.Group | null {
+export function modelFor(it: Item, override?: THREE.Material, fit: Fit = it): THREE.Group | null {
   const file = MODEL_OF[it.type];
   if (!file) return null;
   const m = cache.get(file);
@@ -191,7 +147,7 @@ export function modelFor(it: Item, override?: THREE.Material): THREE.Group | nul
   if (m === 'failed') return null;
   const g = new THREE.Group();
   g.add(m.root.clone(true));
-  g.scale.set(it.w / (m.size.x || 1), it.h / (m.size.y || 1), it.d / (m.size.z || 1));
+  g.scale.set(fit.w / (m.size.x || 1), fit.h / (m.size.y || 1), fit.d / (m.size.z || 1));
   const tint = !override && it.color ? new THREE.Color(it.color) : null;
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;

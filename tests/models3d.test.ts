@@ -55,9 +55,11 @@ describe('correspondance catalogue → modèles', () => {
     expect(onDisk.sort()).toEqual(MODEL_FILES.map((f) => `${f}.glb`).sort());
   });
 
-  it('la licence des modèles est fournie avec eux', () => {
-    expect(existsSync('src/assets/models/LICENSE.txt')).toBe(true);
+  it('chaque modèle est crédité (licence CC BY 4.0 : attribution obligatoire)', () => {
     expect(existsSync('src/assets/models/CREDITS.md')).toBe(true);
+    const credits = readFileSync('src/assets/models/CREDITS.md', 'utf8');
+    expect(credits).toContain('CC BY 4.0');
+    for (const f of MODEL_FILES) expect(credits, f).toContain('`' + f + '`');
   });
 });
 
@@ -66,7 +68,10 @@ describe('modèles chargés', () => {
     await preloadModels();
   });
 
-  it.each(Object.keys(MODEL_OF))('%s : le modèle remplit exactement ses dimensions, posé au sol et centré', (type) => {
+  // la plante est un assemblage (cache-pot du modèle + feuillage dessiné) : testée à part
+  const plain = Object.keys(MODEL_OF).filter((t) => t !== 'plant');
+
+  it.each(plain)('%s : le modèle remplit exactement ses dimensions, posé au sol et centré', (type) => {
     const it = draft(type);
     // le vrai modèle est chargé (et non le repli dessiné par le code, dont les dimensions coïncident souvent)
     expect(modelFor(it), type).not.toBeNull();
@@ -80,6 +85,18 @@ describe('modèles chargés', () => {
     const c = box.getCenter(new THREE.Vector3());
     expect(c.x).toBeCloseTo(0, 3);
     expect(c.z).toBeCloseTo(0, 3);
+  });
+
+  it("plante : cache-pot du modèle en bas, feuillage jusqu'en haut", () => {
+    const it = draft('plant');
+    expect(modelFor(it, undefined, { w: 0.4, h: 0.6, d: 0.4 })).not.toBeNull();
+    const box = new THREE.Box3().setFromObject(buildItem(it), true);
+    const s = box.getSize(new THREE.Vector3());
+    expect(box.min.y).toBeCloseTo(0, 3);
+    expect(s.y).toBeGreaterThan(it.h * 0.75);
+    expect(s.y).toBeLessThan(it.h * 1.1);
+    expect(s.x).toBeLessThan(it.w * 1.6);
+    expect(s.z).toBeLessThan(it.d * 1.6);
   });
 
   it("suit les dimensions modifiées par l'utilisateur", () => {
@@ -144,15 +161,17 @@ describe('modèles chargés', () => {
 
 describe('repli sur le modèle dessiné par le code', () => {
   it("un type sans modèle n'en a pas, et buildItem le construit quand même", () => {
-    expect(MODEL_OF.wardrobe).toBeUndefined();
-    expect(modelFor(draft('wardrobe'))).toBeNull();
-    const g = buildItem(draft('wardrobe'));
+    expect(MODEL_OF.piano).toBeUndefined();
+    expect(modelFor(draft('piano'))).toBeNull();
+    const g = buildItem(draft('piano'));
     expect(g.children.length).toBeGreaterThan(0);
   });
 
-  it('une pièce avec modèle est construite tout de suite, même avant la fin du chargement', () => {
-    // le chargement est asynchrone : l'appel ne renvoie jamais un résultat vide
-    const g = buildItem(draft('dryer'));
+  it('une pièce avec modèle est construite tout de suite, même avant la fin du chargement', async () => {
+    // modules neufs : rien n'est encore chargé ; l'appel ne renvoie jamais un résultat vide
+    vi.resetModules();
+    const fresh = await import('../src/furniture3d');
+    const g = fresh.buildItem(draft('sofa'));
     expect(g.children.length).toBeGreaterThan(0);
   });
 });

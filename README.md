@@ -43,17 +43,25 @@ Sous Ubuntu 24.04, le bac à sable de Chromium est refusé par AppArmor pour un 
 
 ## Modèles 3D
 
-Une partie du catalogue utilise de vrais modèles 3D (glTF), tous en CC0 (voir `src/assets/models/CREDITS.md`) :
+Tout le mobilier et la décoration viennent d'un seul jeu de modèles réalistes (textures PBR) :
+[Amazon Berkeley Objects (ABO)](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), licence **CC BY 4.0**
+— l'attribution est obligatoire : voir `src/assets/models/CREDITS.md`, l'aide et la boîte « À propos ». Les gammes
+retenues (Rivet, Movian, Stone & Beam) donnent un style contemporain cohérent : tissus gris clair, chêne et noyer, métal noir.
 
-- **réalistes** (textures PBR) de [Poly Haven](https://polyhaven.com) : canapés, fauteuil, pouf, tables, chaise, bibliothèque, buffet, commode, chevet, plante, miroir, cuisinière ;
-- **simplifiés** du « Furniture Kit » de [Kenney](https://kenney.nl) pour le reste : cuisine, salle de bain, lits, lampes, tapis, etc.
+ABO ne contient ni cuisine équipée, ni sanitaires, ni électroménager, ni équipements techniques : ces pièces sont
+dessinées par le code (`src/furniture3d.ts`) avec les mêmes matières réalistes (`src/materials3d.ts` : laqué, chêne,
+inox, chrome, céramique, verre, quartz…) et aux dimensions exactes du plan. Le même code dessine aussi une version
+simple des meubles ABO le temps que leur modèle se charge.
 
-Les autres pièces gardent le modèle dessiné par le code (`src/furniture3d.ts`), qui sert aussi de repli pendant le chargement d'un modèle. La vue 3D ajoute un éclairage d'ambiance (reflets) aux modèles.
-
-- `src/models3d.ts` : table type du catalogue → fichier `.glb`, chargement à la demande, mise à l'échelle sur les dimensions de la pièce, rotation de remise de face (`FRONT_FIX`).
-- Pour ajouter un modèle : déposer le `.glb` dans `src/assets/models/` (centré ou non, l'avant vers +z ; sinon l'ajouter à `FRONT_FIX`), l'associer à un type dans `MODEL_OF` et le citer dans `CREDITS.md`. Les tests vérifient que chaque fichier est utilisé et que chaque modèle remplit exactement ses dimensions.
-- Pour alléger des modèles Poly Haven : `npx @gltf-transform/cli copy x_1k.gltf x.glb` puis `npx @gltf-transform/cli webp x.glb x.glb --quality 80`.
-- Les modèles sont intégrés au build en data URL (`assetsInlineLimit`) pour fonctionner aussi depuis `file://` (Electron) ; chacun n'est chargé que lorsqu'une pièce de ce type est affichée.
+- `src/models3d.ts` : table type du catalogue → identifiant ABO, chargement à la demande, mise à l'échelle sur les
+  dimensions de la pièce. Les dimensions par défaut du catalogue sont celles des vrais meubles, pour ne pas les déformer.
+- Pour ajouter un modèle ABO : récupérer le GLB d'origine (`3dmodels/original/<chemin>.glb` du jeu ABO), l'alléger avec
+  `npx @gltf-transform/cli optimize in.glb out.glb --compress false --texture-compress webp --texture-size 1024 --simplify true`,
+  le déposer sous `src/assets/models/<identifiant>.glb`, l'associer à un type dans `MODEL_OF` et le citer dans
+  `CREDITS.md`. Les tests vérifient que chaque fichier est utilisé, crédité, et que chaque modèle remplit exactement ses
+  dimensions.
+- Les modèles sont intégrés au build en data URL (`assetsInlineLimit`) pour fonctionner aussi depuis `file://`
+  (Electron) ; chacun n'est chargé que lorsqu'une pièce de ce type est affichée.
 
 ## Qualité
 

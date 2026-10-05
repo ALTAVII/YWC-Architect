@@ -76,7 +76,8 @@ describe('modèles 3D', () => {
     const size = box.getSize(new THREE.Vector3());
     for (const v of [size.x, size.y, size.z]) expect(Number.isFinite(v), e.type).toBe(true);
     // posé au sol, pas enfoncé
-    expect(box.min.y, e.type).toBeGreaterThanOrEqual(-0.12);
+    // les équipements posés en hauteur peuvent avoir des tuyaux sous leur cote de pose
+    if (e.elev === 0) expect(box.min.y, e.type).toBeGreaterThanOrEqual(-0.12);
     // dans l'encombrement, aux accessoires près (robinet, miroir, cheminée, abat-jour…)
     expect(size.x, e.type).toBeLessThanOrEqual(e.w + 0.3);
     expect(size.z, e.type).toBeLessThanOrEqual(e.d + 0.4);

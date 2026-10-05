@@ -3,7 +3,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { buildItem, mat } from './furniture3d';
-import { onModelsReady, setModelEnvironment } from './models3d';
+import { setEnvironment } from './materials3d';
+import { onModelsReady } from './models3d';
 import { DEFAULT_WALL, FloorMaterial, floorById } from './materials';
 import {
   Item,
@@ -71,7 +72,7 @@ export class View3D {
 
     // reflets d'ambiance pour les matières réalistes des modèles (cuir, bois verni, miroirs)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    setModelEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
+    setEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
     pmrem.dispose();
 
     this.scene.background = new THREE.Color(0xdfe7ef);
