@@ -1,4 +1,6 @@
-// Modèles 3D de meubles : « Furniture Kit » de Kenney (www.kenney.nl), licence CC0 (voir assets/models/LICENSE.txt).
+// Modèles 3D de meubles, tous sous licence CC0 :
+//  - réalistes (textures PBR, Poly Haven, polyhaven.com) : fichiers en minuscules/underscores ou « Sofa_01 » ;
+//  - simplifiés (Furniture Kit de Kenney, kenney.nl, voir assets/models/LICENSE.txt) : fichiers en camelCase.
 // Une partie du catalogue utilise ces modèles ; les autres pièces gardent leur modèle dessiné par le code
 // (furniture3d.ts), qui sert aussi de repli tant qu'un modèle charge ou s'il ne se charge pas.
 // Chaque modèle n'est chargé que lorsqu'une pièce de ce type apparaît dans la vue 3D.
@@ -9,20 +11,20 @@ import type { Item } from './model';
 /** type du catalogue → fichier de src/assets/models (sans extension) */
 export const MODEL_OF: Record<string, string> = {
   // séjour
-  sofa: 'loungeSofa',
-  'sofa-2': 'loungeSofa',
+  sofa: 'Sofa_01',
+  'sofa-2': 'sofa_02',
   'sofa-corner': 'loungeSofaCorner',
-  armchair: 'loungeChair',
-  ottoman: 'loungeSofaOttoman',
+  armchair: 'modern_arm_chair_01',
+  ottoman: 'Ottoman_01',
   table: 'table',
   'dining-table': 'tableCross',
-  'round-table': 'tableRound',
-  chair: 'chair',
-  'coffee-table': 'tableCoffee',
+  'round-table': 'round_wooden_table_01',
+  chair: 'dining_chair_02',
+  'coffee-table': 'modern_coffee_table_01',
   'tv-unit': 'cabinetTelevision',
-  bookshelf: 'bookcaseOpen',
+  bookshelf: 'wooden_display_shelves_01',
   desk: 'desk',
-  sideboard: 'cabinetTelevisionDoors',
+  sideboard: 'modern_wooden_cabinet',
   console: 'sideTable',
   'shoe-rack': 'bookcaseClosed',
   stool: 'stoolBarSquare',
@@ -33,8 +35,8 @@ export const MODEL_OF: Record<string, string> = {
   'bed-140': 'bedDouble',
   'bed-king': 'bedDouble',
   'bed-single': 'bedSingle',
-  dresser: 'cabinetBedDrawer',
-  nightstand: 'cabinetBedDrawerTable',
+  dresser: 'painted_wooden_cabinet',
+  nightstand: 'side_table_01',
   'dressing-table': 'sideTableDrawers',
   'tall-cabinet': 'bookcaseClosedDoors',
   // cuisine
@@ -43,7 +45,7 @@ export const MODEL_OF: Record<string, string> = {
   'kitchen-sink': 'kitchenSink',
   'sink-double': 'kitchenSink',
   cooktop: 'kitchenStoveElectric',
-  cooker: 'kitchenStove',
+  cooker: 'electric_stove',
   fridge: 'kitchenFridge',
   'american-fridge': 'kitchenFridgeLarge',
   freezer: 'kitchenFridgeSmall',
@@ -60,15 +62,20 @@ export const MODEL_OF: Record<string, string> = {
   bathtub: 'bathtub',
   'washing-machine': 'washer',
   dryer: 'dryer',
-  mirror: 'bathroomMirror',
+  mirror: 'ornate_mirror_01',
   // éclairage et décoration
   'wall-light': 'lampWall',
   light: 'lampSquareCeiling',
-  plant: 'pottedPlant',
+  plant: 'potted_plant_02',
   'floor-lamp': 'lampRoundFloor',
   tv: 'televisionModern',
   rug: 'rugRectangle',
   'coat-rack': 'coatRackStanding',
+};
+
+/** modèles dont l'avant n'est pas vers +z : rotation (radians, autour de y) qui le remet de face */
+const FRONT_FIX: Record<string, number> = {
+  wooden_display_shelves_01: Math.PI / 2,
 };
 
 /** chargeurs paresseux : chaque fichier devient un petit module qui ne se charge qu'à la demande */
@@ -86,6 +93,27 @@ interface Prepared {
 const cache = new Map<string, Prepared | 'failed'>();
 const pending = new Map<string, Promise<void>>();
 let onReady: () => void = () => {};
+let environment: THREE.Texture | null = null;
+
+const ENV_INTENSITY = 0.6;
+
+function lit(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+      m.envMap = environment;
+      m.envMapIntensity = ENV_INTENSITY;
+      m.needsUpdate = true;
+    }
+  });
+}
+
+/** Éclairage d'ambiance (reflets) des modèles ; null pour le retirer. Appliqué aussi aux modèles chargés plus tard. */
+export function setModelEnvironment(texture: THREE.Texture | null): void {
+  environment = texture;
+  for (const m of cache.values()) if (m !== 'failed') lit(m.root);
+}
 
 /** `fn` est appelée quand un modèle vient d'arriver (pour redessiner la vue). */
 export function onModelsReady(fn: () => void): void {
@@ -99,6 +127,7 @@ async function load(file: string): Promise<void> {
     const buffer = await (await fetch(await src())).arrayBuffer();
     const gltf = await new GLTFLoader().parseAsync(buffer, '');
     const scene = gltf.scene;
+    scene.rotation.y = FRONT_FIX[file] ?? 0;
     scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(scene, true); // précis : tient compte des rotations des pièces du modèle
     const size = box.getSize(new THREE.Vector3());
@@ -110,6 +139,7 @@ async function load(file: string): Promise<void> {
       // la géométrie est partagée par toutes les copies : la vue ne doit pas la libérer
       if (o instanceof THREE.Mesh) o.geometry.userData.shared = true;
     });
+    if (environment) lit(root);
     cache.set(file, { root, size });
   } catch {
     cache.set(file, 'failed');

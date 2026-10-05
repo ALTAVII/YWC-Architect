@@ -6,6 +6,24 @@ import { buildItem } from '../src/furniture3d';
 import type { Item } from '../src/model';
 import { MODEL_FILES, MODEL_OF, modelFor, onModelsReady, preloadModels } from '../src/models3d';
 
+// Les modèles réalistes ont des textures WebP : GLTFLoader les décode avec le navigateur (Image pour détecter
+// le WebP, createImageBitmap pour décoder). Node n'a ni l'un ni l'autre : on les simule, la forme du modèle
+// (géométrie, échelle, orientation) est ce que ces tests vérifient.
+vi.stubGlobal(
+  'Image',
+  class {
+    height = 1;
+    width = 1;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  },
+);
+vi.stubGlobal('self', globalThis); // ImageBitmapLoader de three appelle self.createImageBitmap
+vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }));
+
 // Sous Vitest les modèles de plus de 4 ko ne sont pas intégrés en data URL mais servis par chemin
 // (/src/assets/models/x.glb) : on les lit sur le disque, comme le ferait le serveur de développement.
 const realFetch = globalThis.fetch;
@@ -39,6 +57,7 @@ describe('correspondance catalogue → modèles', () => {
 
   it('la licence des modèles est fournie avec eux', () => {
     expect(existsSync('src/assets/models/LICENSE.txt')).toBe(true);
+    expect(existsSync('src/assets/models/CREDITS.md')).toBe(true);
   });
 });
 
@@ -49,6 +68,8 @@ describe('modèles chargés', () => {
 
   it.each(Object.keys(MODEL_OF))('%s : le modèle remplit exactement ses dimensions, posé au sol et centré', (type) => {
     const it = draft(type);
+    // le vrai modèle est chargé (et non le repli dessiné par le code, dont les dimensions coïncident souvent)
+    expect(modelFor(it), type).not.toBeNull();
     const g = buildItem(it);
     const box = new THREE.Box3().setFromObject(g, true);
     const s = box.getSize(new THREE.Vector3());

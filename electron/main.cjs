@@ -73,7 +73,7 @@ function buildMenu() {
               title: 'À propos',
               message: `YWC Architect ${app.getVersion()}`,
               detail:
-                'Plans 2D/3D pour préparer des travaux.\n\nModèles 3D de meubles : Kenney (kenney.nl), licence CC0.',
+                'Plans 2D/3D pour préparer des travaux.\n\nModèles 3D de meubles : Poly Haven (polyhaven.com) et Kenney (kenney.nl), licence CC0.',
             }),
         },
       ],

@@ -8,7 +8,7 @@ export default defineConfig({
   // three.js (vue 3D) pèse ~500 ko et ne peut pas être réduit : chargé à part, en arrière-plan
   build: {
     chunkSizeWarningLimit: 700,
-    // les modèles 3D (< 200 ko) sont intégrés en data URL : le chargement fonctionne aussi depuis file:// (Electron)
-    assetsInlineLimit: 200_000,
+    // les modèles 3D (< 4 Mo) sont intégrés en data URL : le chargement fonctionne aussi depuis file:// (Electron)
+    assetsInlineLimit: 4_000_000,
   },
 });

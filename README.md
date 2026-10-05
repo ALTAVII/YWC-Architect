@@ -43,11 +43,17 @@ Sous Ubuntu 24.04, le bac à sable de Chromium est refusé par AppArmor pour un 
 
 ## Modèles 3D
 
-Une partie du catalogue utilise de vrais modèles 3D (glTF) du « Furniture Kit » de [Kenney](https://kenney.nl), licence CC0 (`src/assets/models/`, licence incluse). Les autres pièces gardent le modèle dessiné par le code (`src/furniture3d.ts`), qui sert aussi de repli pendant le chargement d'un modèle.
+Une partie du catalogue utilise de vrais modèles 3D (glTF), tous en CC0 (voir `src/assets/models/CREDITS.md`) :
 
-- `src/models3d.ts` : table type du catalogue → fichier `.glb`, chargement à la demande, mise à l'échelle sur les dimensions de la pièce.
-- Pour ajouter un modèle : déposer le `.glb` dans `src/assets/models/`, l'associer à un type dans `MODEL_OF`. Les tests vérifient que chaque fichier est utilisé et que chaque modèle remplit exactement ses dimensions.
-- Les modèles sont intégrés au build en data URL (`assetsInlineLimit`) pour fonctionner aussi depuis `file://` (Electron).
+- **réalistes** (textures PBR) de [Poly Haven](https://polyhaven.com) : canapés, fauteuil, pouf, tables, chaise, bibliothèque, buffet, commode, chevet, plante, miroir, cuisinière ;
+- **simplifiés** du « Furniture Kit » de [Kenney](https://kenney.nl) pour le reste : cuisine, salle de bain, lits, lampes, tapis, etc.
+
+Les autres pièces gardent le modèle dessiné par le code (`src/furniture3d.ts`), qui sert aussi de repli pendant le chargement d'un modèle. La vue 3D ajoute un éclairage d'ambiance (reflets) aux modèles.
+
+- `src/models3d.ts` : table type du catalogue → fichier `.glb`, chargement à la demande, mise à l'échelle sur les dimensions de la pièce, rotation de remise de face (`FRONT_FIX`).
+- Pour ajouter un modèle : déposer le `.glb` dans `src/assets/models/` (centré ou non, l'avant vers +z ; sinon l'ajouter à `FRONT_FIX`), l'associer à un type dans `MODEL_OF` et le citer dans `CREDITS.md`. Les tests vérifient que chaque fichier est utilisé et que chaque modèle remplit exactement ses dimensions.
+- Pour alléger des modèles Poly Haven : `npx @gltf-transform/cli copy x_1k.gltf x.glb` puis `npx @gltf-transform/cli webp x.glb x.glb --quality 80`.
+- Les modèles sont intégrés au build en data URL (`assetsInlineLimit`) pour fonctionner aussi depuis `file://` (Electron) ; chacun n'est chargé que lorsqu'une pièce de ce type est affichée.
 
 ## Qualité
 
