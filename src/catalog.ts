@@ -26,6 +26,7 @@ export const CATEGORIES = [
   'Électricité',
   'Chauffage & plomberie',
   'Structure',
+  'Décoration & divers',
 ];
 
 const E = (
@@ -49,12 +50,27 @@ export const CATALOG: CatalogEntry[] = [
   E('tv-unit', 'Meuble TV', 'Séjour', 1.6, 0.45, 0.5, '#e6e1d8', { wall: true }),
   E('bookshelf', 'Bibliothèque', 'Séjour', 1.0, 0.35, 2.0, '#cfc4b3', { wall: true }),
   E('desk', 'Bureau', 'Séjour', 1.4, 0.7, 0.75, '#e6e1d8', { wall: true }),
+  E('sofa-2', 'Canapé 2 places', 'Séjour', 1.6, 0.9, 0.85, '#6d7a8c', { wall: true }),
+  E('sofa-corner', "Canapé d'angle", 'Séjour', 2.6, 1.7, 0.85, '#6d7a8c', { wall: true }),
+  E('ottoman', 'Pouf', 'Séjour', 0.5, 0.5, 0.4, '#8c6d5a'),
+  E('dining-table', 'Table 8 personnes', 'Séjour', 2.2, 1.0, 0.75, '#a87b50'),
+  E('sideboard', 'Buffet', 'Séjour', 1.6, 0.45, 0.85, '#cfc4b3', { wall: true }),
+  E('console', 'Console', 'Séjour', 1.0, 0.3, 0.8, '#a87b50', { wall: true }),
+  E('shoe-rack', 'Meuble à chaussures', 'Séjour', 0.8, 0.3, 1.0, '#e6e1d8', { wall: true }),
+  E('stool', 'Tabouret', 'Séjour', 0.35, 0.35, 0.45, '#a87b50'),
+  E('bar-stool', 'Tabouret de bar', 'Séjour', 0.4, 0.4, 0.75, '#3b3f46'),
+  E('desk-chair', 'Chaise de bureau', 'Séjour', 0.6, 0.6, 0.95, '#3b3f46'),
 
   E('bed-double', 'Lit double 160', 'Chambre', 1.6, 2.0, 0.55, '#dfe6ee', { wall: true }),
   E('bed-single', 'Lit simple 90', 'Chambre', 0.9, 2.0, 0.55, '#dfe6ee', { wall: true }),
   E('wardrobe', 'Armoire', 'Chambre', 1.2, 0.6, 2.1, '#e6e1d8', { wall: true }),
   E('dresser', 'Commode', 'Chambre', 1.0, 0.5, 0.85, '#cfc4b3', { wall: true }),
   E('nightstand', 'Chevet', 'Chambre', 0.45, 0.4, 0.5, '#cfc4b3', { wall: true }),
+  E('bed-140', 'Lit double 140', 'Chambre', 1.4, 1.9, 0.55, '#dfe6ee', { wall: true }),
+  E('bed-king', 'Lit double 180', 'Chambre', 1.8, 2.0, 0.55, '#dfe6ee', { wall: true }),
+  E('crib', 'Lit bébé', 'Chambre', 0.7, 1.3, 0.9, '#e6e1d8', { wall: true }),
+  E('wardrobe-sliding', 'Placard coulissant', 'Chambre', 2.0, 0.65, 2.4, '#e6e1d8', { wall: true }),
+  E('dressing-table', 'Coiffeuse', 'Chambre', 1.0, 0.45, 0.75, '#e6e1d8', { wall: true }),
 
   E('base-cabinet', 'Meuble bas', 'Cuisine', 0.6, 0.6, 0.9, '#f2f0eb', { wall: true }),
   E('wall-cabinet', 'Meuble haut', 'Cuisine', 0.6, 0.35, 0.7, '#f2f0eb', { wall: true, elev: 1.45 }),
@@ -63,6 +79,13 @@ export const CATALOG: CatalogEntry[] = [
   E('fridge', 'Réfrigérateur', 'Cuisine', 0.6, 0.65, 1.85, '#e9ecef', { wall: true }),
   E('dishwasher', 'Lave-vaisselle', 'Cuisine', 0.6, 0.6, 0.85, '#e9ecef', { wall: true }),
   E('island', 'Îlot central', 'Cuisine', 1.8, 0.9, 0.9, '#f2f0eb'),
+  E('tall-cabinet', 'Colonne', 'Cuisine', 0.6, 0.6, 2.1, '#f2f0eb', { wall: true }),
+  E('cooker', 'Cuisinière', 'Cuisine', 0.6, 0.6, 0.9, '#e9ecef', { wall: true }),
+  E('range-hood', 'Hotte', 'Cuisine', 0.6, 0.5, 0.3, '#d7dade', { wall: true, elev: 1.7 }),
+  E('microwave', 'Micro-ondes', 'Cuisine', 0.5, 0.4, 0.3, '#2e2f33', { wall: true, elev: 0.9 }),
+  E('freezer', 'Congélateur', 'Cuisine', 0.6, 0.65, 0.85, '#e9ecef', { wall: true }),
+  E('american-fridge', 'Réfrigérateur américain', 'Cuisine', 0.9, 0.7, 1.8, '#c9ced4', { wall: true }),
+  E('sink-double', 'Évier 2 bacs', 'Cuisine', 1.4, 0.6, 0.9, '#f2f0eb', { wall: true }),
 
   E('wc', 'WC', 'Salle de bain', 0.4, 0.65, 0.8, '#ffffff', { wall: true }),
   E('washbasin', 'Lavabo', 'Salle de bain', 0.6, 0.45, 0.85, '#ffffff', { wall: true }),
@@ -70,21 +93,52 @@ export const CATALOG: CatalogEntry[] = [
   E('shower', 'Douche', 'Salle de bain', 0.9, 0.9, 2.0, '#ffffff', { wall: true }),
   E('bathtub', 'Baignoire', 'Salle de bain', 1.7, 0.75, 0.55, '#ffffff', { wall: true }),
   E('washing-machine', 'Lave-linge', 'Salle de bain', 0.6, 0.6, 0.85, '#e9ecef', { wall: true }),
+  E('dryer', 'Sèche-linge', 'Salle de bain', 0.6, 0.6, 0.85, '#e9ecef', { wall: true }),
+  E('bidet', 'Bidet', 'Salle de bain', 0.38, 0.6, 0.4, '#ffffff', { wall: true }),
+  E('double-vanity', 'Double vasque', 'Salle de bain', 1.4, 0.5, 0.85, '#e6e1d8', { wall: true }),
+  E('walk-in-shower', "Douche à l'italienne", 'Salle de bain', 1.2, 0.9, 2.0, '#ffffff', { wall: true }),
+  E('towel-radiator', 'Sèche-serviettes', 'Salle de bain', 0.5, 0.1, 1.5, '#f4f4f4', { wall: true, elev: 0.3 }),
+  E('mirror', 'Miroir', 'Salle de bain', 0.6, 0.03, 0.9, '#cfe0ea', { wall: true, elev: 1.1 }),
 
   E('outlet', 'Prise de courant', 'Électricité', 0.25, 0.12, 0.08, '#ffffff', { wall: true, elev: 0.3 }),
   E('switch', 'Interrupteur', 'Électricité', 0.25, 0.12, 0.08, '#ffffff', { wall: true, elev: 1.1 }),
   E('rj45', 'Prise RJ45 / TV', 'Électricité', 0.25, 0.12, 0.08, '#ffffff', { wall: true, elev: 0.3 }),
   E('light', 'Point lumineux', 'Électricité', 0.3, 0.3, 0.12, '#fff6d8', { ceiling: true }),
   E('panel', 'Tableau électrique', 'Électricité', 0.6, 0.15, 0.8, '#d7dade', { wall: true, elev: 1.0 }),
+  E('outlet-32a', 'Prise 32 A (cuisson)', 'Électricité', 0.25, 0.12, 0.08, '#ffffff', { wall: true, elev: 0.3 }),
+  E('wall-light', 'Applique', 'Électricité', 0.15, 0.12, 0.2, '#fff6d8', { wall: true, elev: 1.8 }),
+  E('spot', 'Spot encastré', 'Électricité', 0.1, 0.1, 0.05, '#fff6d8', { ceiling: true }),
+  E('smoke-detector', 'Détecteur de fumée', 'Électricité', 0.12, 0.12, 0.04, '#ffffff', { ceiling: true }),
+  E('thermostat', 'Thermostat', 'Électricité', 0.1, 0.03, 0.1, '#ffffff', { wall: true, elev: 1.5 }),
+  E('electric-meter', 'Compteur électrique', 'Électricité', 0.35, 0.15, 0.7, '#d7dade', { wall: true, elev: 0.9 }),
 
   E('radiator', 'Radiateur', 'Chauffage & plomberie', 1.0, 0.1, 0.6, '#f4f4f4', { wall: true, elev: 0.15 }),
   E('water-heater', 'Chauffe-eau', 'Chauffage & plomberie', 0.6, 0.6, 1.5, '#f4f4f4', { wall: true }),
   E('water-inlet', "Arrivée d'eau", 'Chauffage & plomberie', 0.2, 0.2, 0.1, '#3b82f6', { wall: true, elev: 0.5 }),
   E('drain', 'Évacuation', 'Chauffage & plomberie', 0.2, 0.2, 0.1, '#6b7280', { wall: true }),
   E('vmc', 'Bouche VMC', 'Chauffage & plomberie', 0.25, 0.25, 0.05, '#f4f4f4', { ceiling: true }),
+  E('boiler', 'Chaudière murale', 'Chauffage & plomberie', 0.4, 0.35, 0.75, '#f4f4f4', { wall: true, elev: 1.0 }),
+  E('wood-stove', 'Poêle à bois', 'Chauffage & plomberie', 0.5, 0.5, 1.0, '#2e2f33'),
+  E('ac-split', 'Climatisation (split)', 'Chauffage & plomberie', 0.9, 0.22, 0.3, '#f4f4f4', { wall: true, elev: 2.0 }),
+  E('vmc-unit', 'Caisson VMC', 'Chauffage & plomberie', 0.5, 0.5, 0.3, '#d7dade', { wall: true, elev: 2.0 }),
+  E('water-meter', "Compteur d'eau", 'Chauffage & plomberie', 0.2, 0.15, 0.15, '#3b82f6', { wall: true, elev: 0.5 }),
+  E('gas-inlet', 'Arrivée de gaz', 'Chauffage & plomberie', 0.15, 0.15, 0.1, '#e8b923', { wall: true, elev: 0.5 }),
 
   E('stairs', 'Escalier droit', 'Structure', 0.9, 3.4, 2.7, '#b08a62'),
   E('column', 'Poteau', 'Structure', 0.3, 0.3, 2.5, '#c9c4bb'),
+  E('round-column', 'Poteau rond', 'Structure', 0.3, 0.3, 2.5, '#c9c4bb'),
+  E('beam', 'Poutre', 'Structure', 3.0, 0.2, 0.3, '#b08a62', { ceiling: true }),
+  E('duct', 'Gaine technique', 'Structure', 0.4, 0.4, 2.5, '#c9c4bb', { wall: true }),
+  E('platform', 'Estrade / marche', 'Structure', 2.0, 1.0, 0.2, '#b08a62'),
+  E('fireplace', 'Cheminée', 'Structure', 1.2, 0.4, 1.1, '#c9c4bb', { wall: true }),
+
+  E('rug', 'Tapis', 'Décoration & divers', 2.0, 3.0, 0.015, '#b9a48a'),
+  E('plant', 'Plante', 'Décoration & divers', 0.4, 0.4, 1.2, '#4f8a4b'),
+  E('floor-lamp', 'Lampadaire', 'Décoration & divers', 0.3, 0.3, 1.6, '#e6dcc3'),
+  E('tv', 'Télévision murale', 'Décoration & divers', 1.2, 0.06, 0.7, '#1d1f24', { wall: true, elev: 1.0 }),
+  E('shelf', 'Étagère murale', 'Décoration & divers', 1.0, 0.25, 0.03, '#a87b50', { wall: true, elev: 1.6 }),
+  E('piano', 'Piano droit', 'Décoration & divers', 1.5, 0.65, 1.2, '#2e2f33', { wall: true }),
+  E('coat-rack', 'Portemanteau', 'Décoration & divers', 0.5, 0.3, 1.8, '#a87b50', { wall: true }),
 ];
 
 export const catalogEntry = (type: string): CatalogEntry => CATALOG.find((c) => c.type === type) ?? CATALOG[0];
@@ -137,6 +191,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
   const box = rect(-hw, -hd, hw, hd);
   switch (type) {
     case 'sofa':
+    case 'sofa-2':
     case 'armchair': {
       const arm = Math.min(0.18, w * 0.15);
       const back = Math.min(0.22, d * 0.25);
@@ -146,7 +201,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
         rect(-hw, -hd, -hw + arm, hd),
         rect(hw - arm, -hd, hw, hd),
       ];
-      const seats = type === 'sofa' ? 3 : 1;
+      const seats = type === 'sofa' ? 3 : type === 'sofa-2' ? 2 : 1;
       for (let i = 1; i < seats; i++) {
         const x = -hw + arm + ((w - 2 * arm) * i) / seats;
         s.push(line(x, -hd + back, x, hd));
@@ -158,10 +213,12 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'chair':
       return [rect(-hw, -hd + 0.08, hw, hd), rect(-hw, -hd, hw, -hd + 0.08)];
     case 'bed-double':
+    case 'bed-140':
+    case 'bed-king':
     case 'bed-single': {
       const s: Shape[] = [box];
-      const pw = type === 'bed-double' ? (w - 0.3) / 2 : w - 0.2;
-      const n = type === 'bed-double' ? 2 : 1;
+      const n = type === 'bed-single' ? 1 : 2;
+      const pw = n === 2 ? (w - 0.3) / 2 : w - 0.2;
       for (let i = 0; i < n; i++) {
         const x0 = -hw + 0.1 + i * (pw + 0.1);
         s.push(rect(x0, -hd + 0.08, x0 + pw, -hd + 0.38));
@@ -170,6 +227,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
       return s;
     }
     case 'wardrobe':
+    case 'tall-cabinet':
     case 'bookshelf':
       return [box, line(-hw, -hd, hw, hd), line(-hw, hd, hw, -hd)];
     case 'kitchen-sink': {
@@ -181,6 +239,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
         line(0.05, -hd + 0.1, hw - 0.08, -hd + 0.1),
       ];
     }
+    case 'cooker':
     case 'cooktop': {
       const r = Math.min(w, d) * 0.13;
       const s: Shape[] = [box];
@@ -195,15 +254,20 @@ export function symbol(type: string, w: number, d: number): Shape[] {
       return s;
     }
     case 'fridge':
+    case 'american-fridge':
       return [box, label('RF', w, d)];
+    case 'freezer':
+      return [box, label('CG', w, d)];
     case 'dishwasher':
       return [box, label('LV', w, d)];
+    case 'dryer':
     case 'washing-machine':
       return [
         box,
         { t: 'circle', c: { x: 0, y: 0.03 }, r: Math.min(w, d) * 0.3, fill: 'none' },
-        label('LL', w, d, 0.03),
+        label(type === 'dryer' ? 'SL' : 'LL', w, d, 0.03),
       ];
+    case 'bidet':
     case 'wc':
       return [
         rect(-hw, -hd, hw, -hd + 0.18),
@@ -216,6 +280,24 @@ export function symbol(type: string, w: number, d: number): Shape[] {
       ];
     case 'vanity':
       return [box, { t: 'poly', pts: ellipse(0, 0.02, Math.min(0.25, hw * 0.6), hd * 0.6), fill: 'none' }];
+    case 'double-vanity': {
+      const rx = Math.min(0.25, w * 0.15);
+      return [
+        box,
+        { t: 'poly', pts: ellipse(-w / 4, 0.02, rx, hd * 0.6), fill: 'none' },
+        { t: 'poly', pts: ellipse(w / 4, 0.02, rx, hd * 0.6), fill: 'none' },
+      ];
+    }
+    case 'sink-double': {
+      const bw = Math.min(0.4, w * 0.3);
+      return [
+        box,
+        rect(-bw - 0.04, -hd + 0.1, -0.04, hd - 0.08, 'none'),
+        rect(0.04, -hd + 0.1, bw + 0.04, hd - 0.08, 'none'),
+        { t: 'circle', c: { x: 0, y: -hd + 0.06 }, r: 0.025, fill: 'none' },
+      ];
+    }
+    case 'walk-in-shower':
     case 'shower':
       return [
         box,
@@ -239,6 +321,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
         { t: 'circle', c: { x: hw - m - 0.12, y: 0 }, r: 0.03, fill: 'none' },
       ];
     }
+    case 'outlet-32a':
     case 'outlet':
       // demi-cercle tourné vers la pièce, relié au mur
       return [
@@ -253,6 +336,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
       ];
     case 'rj45':
       return [box, label('RJ', w, d)];
+    case 'wall-light':
     case 'light': {
       const r = Math.min(hw, hd);
       const k = r * 0.7;
@@ -260,6 +344,7 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     }
     case 'panel':
       return [rect(-hw, -hd, hw, hd, 'ink')];
+    case 'towel-radiator':
     case 'radiator': {
       const s: Shape[] = [box];
       const n = Math.max(3, Math.round(w / 0.08));
@@ -294,6 +379,117 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     }
     case 'column':
       return [rect(-hw, -hd, hw, hd, 'ink')];
+    case 'round-column':
+      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'ink' }];
+    case 'ottoman':
+    case 'stool':
+    case 'bar-stool':
+      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' }];
+    case 'desk-chair':
+      return [
+        { t: 'circle', c: { x: 0, y: 0.04 }, r: Math.min(hw, hd) * 0.8, fill: 'paper' },
+        { t: 'poly', pts: ellipse(0, -hd * 0.55, hw * 0.75, 0.05), fill: 'ink' },
+      ];
+    case 'sofa-corner': {
+      const t = 0.9; // profondeur de l'assise
+      const back = 0.22;
+      const x1 = hw - t; // début de la méridienne (à droite)
+      return [
+        {
+          t: 'poly',
+          pts: [
+            { x: -hw, y: -hd },
+            { x: hw, y: -hd },
+            { x: hw, y: hd },
+            { x: x1, y: hd },
+            { x: x1, y: -hd + t },
+            { x: -hw, y: -hd + t },
+          ],
+          fill: 'paper',
+        },
+        line(-hw, -hd + back, hw, -hd + back),
+        line(x1, -hd + t, x1, -hd + back),
+        line(-hw, -hd + t, -hw, -hd),
+        line(0, -hd + back, 0, -hd + t),
+        line(x1, -hd + back, x1 + t / 2, -hd + back, x1 + t / 2, hd),
+      ];
+    }
+    case 'crib':
+      return [box, rect(-hw + 0.05, -hd + 0.05, hw - 0.05, hd - 0.05, 'none'), line(-hw + 0.05, 0, hw - 0.05, 0)];
+    case 'wardrobe-sliding':
+      return [box, line(0, -hd, 0, hd), line(-w / 4, -hd, -w / 4, hd), line(w / 4, -hd, w / 4, hd)];
+    case 'sideboard':
+    case 'shoe-rack':
+    case 'console':
+    case 'dressing-table':
+      return [box, line(0, -hd, 0, hd), line(-hw * 0.8, hd - 0.05, hw * 0.8, hd - 0.05)];
+    case 'range-hood':
+      return [box, line(-hw, -hd, hw, hd), line(-hw, hd, hw, -hd)];
+    case 'microwave':
+      return [box, label('MO', w, d)];
+    case 'mirror':
+      return [rect(-hw, -hd, hw, hd, 'paper'), line(-hw * 0.7, 0, hw * 0.7, 0)];
+    case 'spot':
+      return [
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' },
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd) * 0.3, fill: 'ink' },
+      ];
+    case 'smoke-detector':
+      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' }, label('D', w, d)];
+    case 'thermostat':
+      return [box, label('T', w, Math.max(d, 0.2))];
+    case 'electric-meter':
+      return [box, label('CPT', w, d)];
+    case 'boiler':
+      return [box, label('CH', w, d)];
+    case 'wood-stove':
+      return [
+        box,
+        line(-hw, -hd, hw, hd),
+        line(-hw, hd, hw, -hd),
+        { t: 'circle', c: { x: 0, y: 0 }, r: hw * 0.3, fill: 'ink' },
+      ];
+    case 'ac-split':
+      return [box, label('CL', w, Math.max(d, 0.2)), line(-hw * 0.8, hd * 0.5, hw * 0.8, hd * 0.5)];
+    case 'vmc-unit':
+      return [box, label('VMC', w, d)];
+    case 'water-meter':
+      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' }, label('CE', w, d)];
+    case 'gas-inlet':
+      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' }, label('G', w, d)];
+    case 'beam':
+      // poutre au-dessus : contour et axe
+      return [rect(-hw, -hd, hw, hd, 'none'), line(-hw, 0, hw, 0)];
+    case 'duct':
+      return [box, line(-hw, -hd, hw, hd), line(-hw, hd, hw, -hd)];
+    case 'platform':
+      return [box, rect(-hw + 0.1, -hd + 0.1, hw - 0.1, hd - 0.1, 'none')];
+    case 'fireplace':
+      return [box, rect(-hw * 0.6, -hd + 0.05, hw * 0.6, hd * 0.4, 'none')];
+    case 'rug':
+      return [rect(-hw, -hd, hw, hd, 'none'), rect(-hw + 0.1, -hd + 0.1, hw - 0.1, hd - 0.1, 'none')];
+    case 'plant': {
+      const r = Math.min(hw, hd);
+      return [
+        { t: 'circle', c: { x: 0, y: 0 }, r, fill: 'none' },
+        { t: 'circle', c: { x: 0, y: 0 }, r: r * 0.55, fill: 'none' },
+        { t: 'circle', c: { x: 0, y: 0 }, r: r * 0.15, fill: 'ink' },
+      ];
+    }
+    case 'floor-lamp':
+      return [
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' },
+        line(-hw * 0.5, 0, hw * 0.5, 0),
+        line(0, -hd * 0.5, 0, hd * 0.5),
+      ];
+    case 'tv':
+      return [box, line(-hw * 0.8, hd * 0.2, hw * 0.8, hd * 0.2)];
+    case 'shelf':
+      return [box];
+    case 'piano':
+      return [box, line(-hw, hd - 0.15, hw, hd - 0.15)];
+    case 'coat-rack':
+      return [box, line(-hw * 0.7, 0, hw * 0.7, 0)];
     case 'tv-unit':
       return [box, line(-hw * 0.8, hd - 0.06, hw * 0.8, hd - 0.06)];
     default:

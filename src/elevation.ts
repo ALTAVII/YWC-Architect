@@ -323,7 +323,22 @@ function chain(ticks: number[], other: number, off: number, vertical: boolean): 
 // ---------- vues de face des objets ----------
 
 /** Équipements ponctuels : leur hauteur est notée à côté (utile pour l'électricien, le plombier). */
-export const POINT_TYPES = new Set(['outlet', 'switch', 'rj45', 'water-inlet', 'drain', 'light', 'vmc']);
+export const POINT_TYPES = new Set([
+  'outlet',
+  'outlet-32a',
+  'switch',
+  'rj45',
+  'water-inlet',
+  'gas-inlet',
+  'water-meter',
+  'drain',
+  'light',
+  'wall-light',
+  'spot',
+  'smoke-detector',
+  'thermostat',
+  'vmc',
+]);
 
 /** Vue de face d'un objet : x de -w/2 à w/2 (gauche → droite vu de face), z de 0 à h. */
 function elevFront(type: string, w: number, h: number): EShape[] {
@@ -351,10 +366,12 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     case 'base-cabinet':
     case 'island':
       return cabinet(w > 0.7 ? 2 : 1);
+    case 'sink-double':
     case 'kitchen-sink': {
       const xc = -Math.min(0.45, w * 0.4) / 2 - 0.05;
       return [...cabinet(2), Ln('normal', xc, h, xc, h + 0.28, xc + 0.13, h + 0.28, xc + 0.13, h + 0.22)];
     }
+    case 'cooker':
     case 'cooktop':
       return [
         box,
@@ -367,12 +384,15 @@ function elevFront(type: string, w: number, h: number): EShape[] {
       ];
     case 'dishwasher':
       return [box, Ln('thin', -hw, 0.1, hw, 0.1), Ln('thin', -hw, h - 0.1, hw, h - 0.1), Tx(0, h / 2, 'LV')];
+    case 'dryer':
     case 'washing-machine':
       return [
         box,
         Ln('thin', -hw, h - 0.12, hw, h - 0.12),
         Ci(0, (h - 0.12) / 2, Math.min(w, h) * 0.27, 'glass', 'normal'),
       ];
+    case 'american-fridge':
+    case 'freezer':
     case 'fridge': {
       const m = h * 0.62;
       return [
@@ -385,6 +405,7 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     }
     case 'wall-cabinet':
       return [box, R(-hw + 0.015, 0.015, hw - 0.015, h - 0.015, 'none', 'thin'), Ln('normal', -0.05, 0.06, 0.05, 0.06)];
+    case 'bidet':
     case 'wc': {
       const t = Math.min(0.18, hw * 0.9);
       const b = Math.min(0.19, hw);
@@ -420,6 +441,7 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         },
         Ln('normal', 0, h, 0, h + 0.12, 0.08, h + 0.12),
       ];
+    case 'double-vanity':
     case 'vanity':
       return [
         R(-hw, 0.1, hw, h - 0.03),
@@ -427,6 +449,7 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         R(-hw, h - 0.03, hw, h),
         Ln('normal', 0, h, 0, h + 0.15, 0.08, h + 0.15),
       ];
+    case 'walk-in-shower':
     case 'shower':
       return [
         R(-hw, 0, hw, 0.06),
@@ -440,6 +463,7 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         Ln('thin', -hw, h - 0.05, hw, h - 0.05),
         Ln('normal', hw - 0.15, h, hw - 0.15, h + 0.15, hw - 0.27, h + 0.15),
       ];
+    case 'towel-radiator':
     case 'radiator': {
       const out: EShape[] = [box];
       const n = Math.max(3, Math.round(w / 0.08));
@@ -451,18 +475,22 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     }
     case 'water-heater':
       return [box, Ln('thin', -hw, 0.1, hw, 0.1), Ln('thin', -hw, h - 0.1, hw, h - 0.1), Tx(0, h / 2, 'CE')];
+    case 'outlet-32a':
     case 'outlet':
       return plate([Ci(0, h / 2, 0.022)]);
     case 'switch':
       return plate([R(-0.012, h / 2 - 0.022, 0.012, h / 2 + 0.022, 'none', 'thin')]);
     case 'rj45':
       return plate([R(-0.018, h / 2 - 0.012, 0.018, h / 2 + 0.014, 'none', 'thin')]);
+    case 'gas-inlet':
+    case 'water-meter':
     case 'water-inlet': {
       const r = Math.max(0.03, Math.min(hw, h / 2) * 0.8);
       return [Ci(0, h / 2, r, 'paper', 'normal'), Ln('thin', -r * 0.6, h / 2, r * 0.6, h / 2)];
     }
     case 'drain':
       return [Ci(0, h / 2, Math.max(0.03, Math.min(hw, h / 2) * 0.8), 'ink', 'normal')];
+    case 'wall-light':
     case 'light':
       return [
         {
@@ -478,6 +506,8 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         },
         Ln('normal', 0, h * 0.7, 0, h),
       ];
+    case 'spot':
+    case 'smoke-detector':
     case 'vmc':
       return [box, Ln('thin', -hw * 0.6, h / 2, hw * 0.6, h / 2)];
     case 'panel': {
@@ -486,6 +516,7 @@ function elevFront(type: string, w: number, h: number): EShape[] {
       return out;
     }
     case 'sofa':
+    case 'sofa-2':
     case 'armchair': {
       const arm = Math.min(0.18, w * 0.15);
       return [
@@ -505,6 +536,8 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         Ln('normal', hw - 0.03, 0, hw - 0.03, 0.42),
       ];
     case 'table':
+    case 'dining-table':
+    case 'console':
     case 'coffee-table':
     case 'desk': {
       const out: EShape[] = [

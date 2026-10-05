@@ -922,3 +922,19 @@ dialog kbd {
   border: 1px solid var(--border);
   background: var(--bg);
 }
+
+/* ---------- bibliothèque : catégories repliables ---------- */
+.libcat {
+  margin-bottom: 4px;
+}
+#side .libcat > summary {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.libcat[open] > summary {
+  color: var(--text);
+}

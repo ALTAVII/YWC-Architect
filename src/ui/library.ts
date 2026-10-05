@@ -37,18 +37,32 @@ function thumb(type: string): string {
   return url;
 }
 
+/** catégories dépliées (la première au départ) ; la recherche les déplie toutes */
+const openCats = new Set<string>([CATEGORIES[0]]);
+
 export function renderLibrary(): void {
   const q = $<HTMLInputElement>('lib-search').value.trim().toLowerCase();
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const lib = $('library');
   lib.replaceChildren();
+  // la catégorie de l'objet en cours de pose reste visible
+  const current = plan.tool === 'item' ? catalogEntry(plan.itemType).cat : null;
   for (const cat of CATEGORIES) {
     const entries = CATALOG.filter(
       (e) => e.cat === cat && (!q || norm(e.label).includes(norm(q)) || norm(cat).includes(norm(q))),
     );
     if (!entries.length) continue;
-    const h = document.createElement('h4');
-    h.textContent = cat;
+    const box = document.createElement('details');
+    box.className = 'libcat';
+    box.open = !!q || openCats.has(cat) || cat === current;
+    const head = document.createElement('summary');
+    head.innerHTML = `${esc(cat)} <span class="count">(${entries.length})</span>`;
+    // sans recherche, on retient ce que l'utilisateur ouvre ou ferme
+    box.addEventListener('toggle', () => {
+      if (q) return;
+      if (box.open) openCats.add(cat);
+      else openCats.delete(cat);
+    });
     const grid = document.createElement('div');
     grid.className = 'lib';
     for (const e of entries) {
@@ -59,7 +73,14 @@ export function renderLibrary(): void {
       b.addEventListener('click', () => plan.setItemType(e.type));
       grid.append(b);
     }
-    lib.append(h, grid);
+    box.append(head, grid);
+    lib.append(box);
+  }
+  if (!lib.children.length) {
+    const none = document.createElement('p');
+    none.className = 'muted small';
+    none.textContent = 'Aucun résultat.';
+    lib.append(none);
   }
 }
 
