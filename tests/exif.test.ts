@@ -6,7 +6,10 @@ function jpegWithExif(date: string, little = true): ArrayBuffer {
   const ascii = new TextEncoder().encode(date + '\0'); // 20 octets
   const tiff: number[] = [];
   const u16 = (n: number) => (little ? [n & 255, n >> 8] : [n >> 8, n & 255]);
-  const u32 = (n: number) => (little ? [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255] : [(n >> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  const u32 = (n: number) =>
+    little
+      ? [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255]
+      : [(n >> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255];
   tiff.push(...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...u32(8));
   // IFD0 @8 : 1 entrée (ExifIFD 0x8769 -> 26)
   tiff.push(...u16(1), ...u16(0x8769), ...u16(4), ...u32(1), ...u32(26), ...u32(0));

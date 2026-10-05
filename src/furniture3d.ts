@@ -5,7 +5,10 @@ import { Item } from './model';
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
 /** Matériau partagé par couleur (et options). */
-export function mat(color: string, opts: { opacity?: number; rough?: number; metal?: number; emissive?: string } = {}): THREE.MeshStandardMaterial {
+export function mat(
+  color: string,
+  opts: { opacity?: number; rough?: number; metal?: number; emissive?: string } = {},
+): THREE.MeshStandardMaterial {
   const key = `${color}|${opts.opacity ?? 1}|${opts.rough ?? 0.8}|${opts.metal ?? 0}|${opts.emissive ?? ''}`;
   let m = mats.get(key);
   if (!m) {
@@ -47,15 +50,27 @@ export function buildItem(it: Item, override?: THREE.Material): THREE.Group {
     mesh.receiveShadow = true;
     g.add(mesh);
   };
-  const cyl = (r: number, ch: number, x: number, y: number, z: number, m: THREE.Material | string, axis: 'y' | 'z' = 'y') => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, ch, 24), override ?? (typeof m === 'string' ? mat(m) : m));
+  const cyl = (
+    r: number,
+    ch: number,
+    x: number,
+    y: number,
+    z: number,
+    m: THREE.Material | string,
+    axis: 'y' | 'z' = 'y',
+  ) => {
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, ch, 24),
+      override ?? (typeof m === 'string' ? mat(m) : m),
+    );
     if (axis === 'z') mesh.rotation.x = Math.PI / 2;
     mesh.position.set(x, axis === 'y' ? y + ch / 2 : y, z);
     mesh.castShadow = true;
     g.add(mesh);
   };
   const legs = (top: number, inset: number, size: number, m: string) => {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(size, top, size, sx * (w / 2 - inset), 0, sz * (d / 2 - inset), m);
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) box(size, top, size, sx * (w / 2 - inset), 0, sz * (d / 2 - inset), m);
   };
   const worktop = () => box(w + 0.02, 0.04, d + 0.02, 0, h - 0.04, 0.01, '#5b5650');
 
@@ -194,7 +209,10 @@ export function buildItem(it: Item, override?: THREE.Material): THREE.Group {
       cyl(0.06, 0.03, 0, h - 0.03, 0, WHITE);
       box(0.005, h - 0.13, 0.005, 0, 0.1, 0, DARK);
       {
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), override ?? mat('#fff6d8', { emissive: '#ffe9a8' }));
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.06, 16, 12),
+          override ?? mat('#fff6d8', { emissive: '#ffe9a8' }),
+        );
         bulb.position.set(0, 0.06, 0);
         g.add(bulb);
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, Store, wallLength } from '../src/model';
+import { FORMAT_VERSION, FormatError, normalize, Store, wallLength } from '../src/model';
 
 describe('normalize', () => {
   it('crée un rez-de-chaussée par défaut pour des données vides ou absurdes', () => {
@@ -27,7 +27,10 @@ describe('normalize', () => {
             { wallId: 'disparu', kind: 'door', pos: 0.5 },
             { wallId: 'ok', kind: 'portail' },
           ],
-          items: [{ type: 'lit', x: 1, y: 2 }, { type: 'lit', x: NaN, y: 2 }],
+          items: [
+            { type: 'lit', x: 1, y: 2 },
+            { type: 'lit', x: NaN, y: 2 },
+          ],
         },
       ],
       sections: [{ a: { x: 0, y: 0 } }],
@@ -76,5 +79,60 @@ describe('Store', () => {
     const raw = JSON.parse(s.serialize());
     expect(Object.keys(raw.images)).toEqual(['used']);
     expect(normalize(raw).levels[0].background?.imageId).toBe('used');
+  });
+});
+
+describe('version du format', () => {
+  it('écrit la version à la sauvegarde et la relit', () => {
+    const s = new Store();
+    const raw = JSON.parse(s.serialize());
+    expect(raw.version).toBe(FORMAT_VERSION);
+    expect(() => normalize(raw)).not.toThrow();
+  });
+
+  it('refuse un fichier plus récent sans toucher au document', () => {
+    const s = new Store();
+    s.addWall({ x: 0, y: 0 }, { x: 1, y: 0 });
+    expect(() => s.load({ version: FORMAT_VERSION + 1, levels: [] })).toThrow(FormatError);
+    expect(s.level.walls).toHaveLength(1);
+    expect(s.canUndo).toBe(false);
+  });
+
+  it('accepte les fichiers sans numéro de version', () => {
+    expect(normalize({ levels: [{ name: 'RDC' }] }).levels[0].name).toBe('RDC');
+  });
+});
+
+describe("historique d'annulation par morceaux", () => {
+  it('restaure exactement le document (ordre des clés compris) sur plusieurs niveaux', () => {
+    const s = new Store();
+    s.addWall({ x: 0, y: 0 }, { x: 2, y: 0 });
+    s.addLevel('Étage');
+    const before = JSON.stringify(s.doc);
+    s.checkpoint();
+    s.addWall({ x: 0, y: 0 }, { x: 0, y: 2 });
+    s.checkpoint();
+    s.doc.settings.north = 90;
+    s.undo();
+    s.undo();
+    expect(JSON.stringify(s.doc)).toBe(before);
+    s.redo();
+    s.redo();
+    expect(s.doc.settings.north).toBe(90);
+    expect(s.doc.levels.flatMap((l) => l.walls)).toHaveLength(2);
+  });
+
+  it('garde 100 niveaux au plus', () => {
+    const s = new Store();
+    for (let i = 0; i < 150; i++) {
+      s.checkpoint();
+      s.addWall({ x: i, y: 0 }, { x: i, y: 1 });
+    }
+    let n = 0;
+    while (s.canUndo) {
+      s.undo();
+      n++;
+    }
+    expect(n).toBe(100);
   });
 });

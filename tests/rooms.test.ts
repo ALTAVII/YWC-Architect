@@ -17,7 +17,12 @@ const box = (w: number, h: number, x0 = 0): Level => {
 
 describe('géométrie', () => {
   it('aire signée et point dans un polygone', () => {
-    const sq = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }];
+    const sq = [
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 2, y: 2 },
+      { x: 0, y: 2 },
+    ];
     expect(Math.abs(signedArea(sq))).toBe(4);
     expect(pointInPoly({ x: 1, y: 1 }, sq)).toBe(true);
     expect(pointInPoly({ x: 3, y: 1 }, sq)).toBe(false);

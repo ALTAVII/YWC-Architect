@@ -2,7 +2,19 @@ import { jsPDF } from 'jspdf';
 import { autoDimensions } from './autodims';
 import { symbol } from './catalog';
 import { EShape, ElevDrawing, Fill, Pen } from './elevation';
-import { Dimension, Item, Level, Pt, Section, Status, statusOf, summary, wallDir, wallLength, wallPolygon } from './model';
+import {
+  Dimension,
+  Item,
+  Level,
+  Pt,
+  Section,
+  Status,
+  statusOf,
+  summary,
+  wallDir,
+  wallLength,
+  wallPolygon,
+} from './model';
 import { Room, pointInPoly } from './rooms';
 
 export interface PdfPage {
@@ -71,13 +83,19 @@ function pageDims(page: PdfPage, dims: PdfDims) {
 }
 
 /** Étendue (m) de tout ce qui sera dessiné, tous niveaux exportés confondus (pages superposables). */
-function bounds(pages: PdfPage[], dims: PdfDims, pins: boolean): { minX: number; minY: number; maxX: number; maxY: number } | null {
+function bounds(
+  pages: PdfPage[],
+  dims: PdfDims,
+  pins: boolean,
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
   const pts: Pt[] = [];
   for (const page of pages) {
     collect(page.level, pts);
     const auto = pageDims(page, dims);
     if (auto) collectDims(auto.dims, pts);
-    if (pins) for (const ph of page.level.photos) pts.push({ x: ph.p.x - 0.4, y: ph.p.y - 0.4 }, { x: ph.p.x + 0.4, y: ph.p.y + 0.4 });
+    if (pins)
+      for (const ph of page.level.photos)
+        pts.push({ x: ph.p.x - 0.4, y: ph.p.y - 0.4 }, { x: ph.p.x + 0.4, y: ph.p.y + 0.4 });
   }
   if (!pts.length) return null;
   const xs = pts.map((p) => p.x);
@@ -190,17 +208,33 @@ export function exportPdf(pages: PdfPage[], opts: PdfOptions): string | null {
   }
   if (opts.shots?.length) {
     const n = opts.shots.length;
-    const cfg = { cols: 1, rows: 2, badge: false, title: `Vues 3D — ${opts.title || 'Projet'}`, count: `${n} vue${n > 1 ? 's' : ''}` };
+    const cfg = {
+      cols: 1,
+      rows: 2,
+      badge: false,
+      title: `Vues 3D — ${opts.title || 'Projet'}`,
+      count: `${n} vue${n > 1 ? 's' : ''}`,
+    };
     drawPhotos(sheet, opts.shots, opts, cfg);
   }
   if (opts.photos?.length) {
     const n = opts.photos.length;
-    const cfg = { cols: 2, rows: 3, badge: true, title: `Reportage photo — ${opts.title || 'Projet'}`, count: `${n} photo${n > 1 ? 's' : ''}` };
+    const cfg = {
+      cols: 2,
+      rows: 3,
+      badge: true,
+      title: `Reportage photo — ${opts.title || 'Projet'}`,
+      count: `${n} photo${n > 1 ? 's' : ''}`,
+    };
     drawPhotos(sheet, opts.photos, opts, cfg);
   }
   if (!out.doc) return 'Rien à exporter.';
 
-  const name = (opts.title || 'plan').replace(/[^\w\-À-ÿ ]+/g, '').trim().replace(/\s+/g, '-') || 'plan';
+  const name =
+    (opts.title || 'plan')
+      .replace(/[^\w\-À-ÿ ]+/g, '')
+      .trim()
+      .replace(/\s+/g, '-') || 'plan';
   out.doc.save(`${name}.pdf`);
   return null;
 }
@@ -347,7 +381,10 @@ function drawPage(doc: jsPDF, page: PdfPage, opts: PdfOptions, { P, k, denom, pw
     const q0 = { x: dm.a.x + n.x * dm.offset, y: dm.a.y + n.y * dm.offset };
     const q1 = { x: dm.b.x + n.x * dm.offset, y: dm.b.y + n.y * dm.offset };
     const ext = (from: Pt, to: Pt) =>
-      line(P({ x: from.x + n.x * 0.05 * sgn, y: from.y + n.y * 0.05 * sgn }), P({ x: to.x + n.x * 0.12 * sgn, y: to.y + n.y * 0.12 * sgn }));
+      line(
+        P({ x: from.x + n.x * 0.05 * sgn, y: from.y + n.y * 0.05 * sgn }),
+        P({ x: to.x + n.x * 0.12 * sgn, y: to.y + n.y * 0.12 * sgn }),
+      );
     ext(dm.a, q0);
     ext(dm.b, q1);
     line(P(q0), P(q1));
@@ -402,11 +439,24 @@ function drawPage(doc: jsPDF, page: PdfPage, opts: PdfOptions, { P, k, denom, pw
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(122, 63, 176);
-    for (const [p, sgn] of [[a, -1], [b, 1]] as [V, number][]) {
+    for (const [p, sgn] of [
+      [a, -1],
+      [b, 1],
+    ] as [V, number][]) {
       const tip: V = [p[0] + v[0] * 4, p[1] + v[1] * 4];
       line(p, tip);
-      doc.triangle(tip[0] + v[0] * 0.6, tip[1] + v[1] * 0.6, tip[0] - v[0] * 1.6 + u[0] * 1.1, tip[1] - v[1] * 1.6 + u[1] * 1.1, tip[0] - v[0] * 1.6 - u[0] * 1.1, tip[1] - v[1] * 1.6 - u[1] * 1.1, 'F');
-      doc.text(sec.name, p[0] + u[0] * sgn * 2.8 + v[0] * 1.8, p[1] + u[1] * sgn * 2.8 + v[1] * 1.8 + 1, { align: 'center' });
+      doc.triangle(
+        tip[0] + v[0] * 0.6,
+        tip[1] + v[1] * 0.6,
+        tip[0] - v[0] * 1.6 + u[0] * 1.1,
+        tip[1] - v[1] * 1.6 + u[1] * 1.1,
+        tip[0] - v[0] * 1.6 - u[0] * 1.1,
+        tip[1] - v[1] * 1.6 - u[1] * 1.1,
+        'F',
+      );
+      doc.text(sec.name, p[0] + u[0] * sgn * 2.8 + v[0] * 1.8, p[1] + u[1] * sgn * 2.8 + v[1] * 1.8 + 1, {
+        align: 'center',
+      });
     }
   }
   doc.setFont('helvetica', 'normal');
@@ -418,7 +468,8 @@ function drawPage(doc: jsPDF, page: PdfPage, opts: PdfOptions, { P, k, denom, pw
       if (ph.dir !== undefined) {
         const a = ((ph.dir - 90) * Math.PI) / 180;
         const fan: V[] = [c];
-        for (let i = 0; i <= 8; i++) fan.push([c[0] + Math.cos(a - 0.5 + i / 8) * 7, c[1] + Math.sin(a - 0.5 + i / 8) * 7]);
+        for (let i = 0; i <= 8; i++)
+          fan.push([c[0] + Math.cos(a - 0.5 + i / 8) * 7, c[1] + Math.sin(a - 0.5 + i / 8) * 7]);
         doc.setFillColor(251, 224, 200);
         doc.setDrawColor(232, 131, 58);
         doc.setLineWidth(0.15);
@@ -472,7 +523,12 @@ function drawPage(doc: jsPDF, page: PdfPage, opts: PdfOptions, { P, k, denom, pw
   const total = rooms.reduce((a, r) => a + r.area, 0);
   const pl = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
   const info = [
-    [pl(s.walls, 'mur', 'murs'), pl(s.doors, 'porte', 'portes'), pl(s.windows, 'fenêtre', 'fenêtres'), pl(s.items, 'équipement', 'équipements')].join(' · '),
+    [
+      pl(s.walls, 'mur', 'murs'),
+      pl(s.doors, 'porte', 'portes'),
+      pl(s.windows, 'fenêtre', 'fenêtres'),
+      pl(s.items, 'équipement', 'équipements'),
+    ].join(' · '),
   ];
   if (rooms.length) info.push(`Surface utile : ${total.toFixed(2).replace('.', ',')} m²`);
   info.forEach((t, i) => text(t, [MARGIN + 4, cy + 14.5 + i * 4], 0, 'left'));
@@ -504,7 +560,10 @@ function drawPage(doc: jsPDF, page: PdfPage, opts: PdfOptions, { P, k, denom, pw
 
 function drawNorth(doc: jsPDF, cx: number, cy: number, north: number): void {
   const a = (north * Math.PI) / 180;
-  const rot = (x: number, y: number): [number, number] => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)];
+  const rot = (x: number, y: number): [number, number] => [
+    cx + x * Math.cos(a) - y * Math.sin(a),
+    cy + x * Math.sin(a) + y * Math.cos(a),
+  ];
   doc.setDrawColor(120);
   doc.setLineWidth(0.2);
   doc.setFillColor(255, 255, 255);
@@ -539,7 +598,8 @@ const INK: Record<Status, [number, number, number]> = {
 /** Symbole d'un meuble / équipement, en traits vectoriels. */
 function drawItem(doc: jsPDF, it: Item, P: (p: Pt) => V, k: number): void {
   const r = (it.rot * Math.PI) / 180;
-  const W = (p: Pt): V => P({ x: it.x + p.x * Math.cos(r) - p.y * Math.sin(r), y: it.y + p.x * Math.sin(r) + p.y * Math.cos(r) });
+  const W = (p: Pt): V =>
+    P({ x: it.x + p.x * Math.cos(r) - p.y * Math.sin(r), y: it.y + p.x * Math.sin(r) + p.y * Math.cos(r) });
   const st = statusOf(it);
   const ink = INK[st];
   doc.setDrawColor(...ink);
@@ -556,7 +616,7 @@ function drawItem(doc: jsPDF, it: Item, P: (p: Pt) => V, k: number): void {
       doc.text(s.s, c[0], c[1] + sizePt * 0.12, { align: 'center' });
       continue;
     }
-    const fill = s.t === 'line' ? 'none' : s.fill ?? 'none';
+    const fill = s.t === 'line' ? 'none' : (s.fill ?? 'none');
     if (fill === 'ink') doc.setFillColor(...ink);
     else doc.setFillColor(255, 255, 255);
     const style = fill === 'none' ? 'S' : 'FD';
@@ -596,7 +656,10 @@ function freeLift(doc: jsPDF, placed: Box[], label: string, at: V, angleScreen: 
     const hw = (c * tw + s * th) / 2;
     const hh = (s * tw + c * th) / 2;
     const box = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
-    if (i === lifts.length - 1 || !placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1)) {
+    if (
+      i === lifts.length - 1 ||
+      !placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1)
+    ) {
       placed.push(box);
       return lift;
     }
@@ -610,11 +673,20 @@ type RGB = [number, number, number];
 const INK_RGB: RGB = [43, 47, 56];
 const PEN_MM: Record<Pen, number> = { thin: 0.13, normal: 0.25, thick: 0.45, none: 0 };
 const CUT_RGB: Record<Status, RGB> = { existing: [74, 80, 92], demolish: [242, 194, 48], new: [217, 71, 63] };
-const FILL_RGB: Record<string, RGB> = { paper: [255, 255, 255], glass: [214, 232, 247], ground: [232, 226, 212], ink: INK_RGB };
+const FILL_RGB: Record<string, RGB> = {
+  paper: [255, 255, 255],
+  glass: [214, 232, 247],
+  ground: [232, 226, 212],
+  ink: INK_RGB,
+};
 const SHEET_H = 12; // cartouche des pages de vues et de photos (mm)
 const VIEW_SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500];
 
-const hexRgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const hexRgb = (h: string): RGB => [
+  parseInt(h.slice(1, 3), 16),
+  parseInt(h.slice(3, 5), 16),
+  parseInt(h.slice(5, 7), 16),
+];
 
 function fillRgb(fill: Fill, phase?: Status): RGB | null {
   if (fill === 'none') return null;
@@ -641,7 +713,12 @@ function sheetFrame(doc: jsPDF, pw: number, ph: number, title: string, right: st
 }
 
 /** Met en page les vues à une échelle commune, plusieurs par page (pages en paysage). */
-function drawViews(sheet: (landscape: boolean) => jsPDF, views: ElevDrawing[], title: string, opts: PdfOptions): string | null {
+function drawViews(
+  sheet: (landscape: boolean) => jsPDF,
+  views: ElevDrawing[],
+  title: string,
+  opts: PdfOptions,
+): string | null {
   const [short, long] = SIZES[opts.format];
   const pw = long;
   const ph = short;
@@ -656,7 +733,9 @@ function drawViews(sheet: (landscape: boolean) => jsPDF, views: ElevDrawing[], t
   });
   const fits = (k: number, hmax: number) => views.every((d) => size(d, k).w <= areaW && size(d, k).h <= hmax);
   // plusieurs vues : de préférence deux rangées par page ; une vue seule prend la page
-  const denom = (views.length > 1 ? VIEW_SCALES.find((s) => fits(1000 / s, areaH / 2)) : undefined) ?? VIEW_SCALES.find((s) => fits(1000 / s, areaH));
+  const denom =
+    (views.length > 1 ? VIEW_SCALES.find((s) => fits(1000 / s, areaH / 2)) : undefined) ??
+    VIEW_SCALES.find((s) => fits(1000 / s, areaH));
   if (!denom) return 'Une coupe ou une façade est trop grande pour ce format, même à 1/500. Choisissez A3.';
   const k = 1000 / denom;
   let doc = sheet(true);
@@ -765,7 +844,13 @@ function levelMark(doc: jsPDF, x: number, y: number, label: string, sub?: string
   }
 }
 
-function viewDim(doc: jsPDF, sh: Extract<EShape, { t: 'dim' }>, X: (s: number) => number, Y: (z: number) => number, placed: Box[]): void {
+function viewDim(
+  doc: jsPDF,
+  sh: Extract<EShape, { t: 'dim' }>,
+  X: (s: number) => number,
+  Y: (z: number) => number,
+  placed: Box[],
+): void {
   const len = Math.hypot(sh.b[0] - sh.a[0], sh.b[1] - sh.a[1]);
   if (len < 1e-4) return;
   const n = [-(sh.b[1] - sh.a[1]) / len, (sh.b[0] - sh.a[0]) / len];
@@ -797,7 +882,10 @@ function viewDim(doc: jsPDF, sh: Extract<EShape, { t: 'dim' }>, X: (s: number) =
   const lift = freeLift(doc, placed, label, mid, a, 0.7);
   if (a > Math.PI / 2) a -= Math.PI;
   if (a < -Math.PI / 2) a += Math.PI;
-  doc.text(label, mid[0] + Math.sin(a) * lift, mid[1] - Math.cos(a) * lift, { align: 'center', angle: (-a * 180) / Math.PI });
+  doc.text(label, mid[0] + Math.sin(a) * lift, mid[1] - Math.cos(a) * lift, {
+    align: 'center',
+    angle: (-a * 180) / Math.PI,
+  });
 }
 
 // ---------- reportage photo ----------

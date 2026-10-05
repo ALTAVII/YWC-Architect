@@ -195,7 +195,18 @@ export const uid = (): string =>
   Date.now().toString(36) + (counter++).toString(36) + Math.random().toString(36).slice(2, 5);
 
 export function newLevel(name: string, elevation: number, height = DEFAULTS.height): Level {
-  return { id: uid(), name, elevation, height, walls: [], openings: [], dimensions: [], labels: [], items: [], photos: [] };
+  return {
+    id: uid(),
+    name,
+    elevation,
+    height,
+    walls: [],
+    openings: [],
+    dimensions: [],
+    labels: [],
+    items: [],
+    photos: [],
+  };
 }
 
 // ---------- validation des données lues (fichier .ywc, stockage local) ----------
@@ -209,16 +220,27 @@ const num = (v: unknown, d: number): number => (isNum(v) ? v : d);
 const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
 const pt = (v: unknown): Pt | null => (isRec(v) && isNum(v.x) && isNum(v.y) ? { x: v.x, y: v.y } : null);
 const STATUSES: readonly string[] = ['existing', 'demolish', 'new'];
-const status = (v: unknown): Status | undefined => (typeof v === 'string' && STATUSES.includes(v) ? (v as Status) : undefined);
+const status = (v: unknown): Status | undefined =>
+  typeof v === 'string' && STATUSES.includes(v) ? (v as Status) : undefined;
 const list = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : []);
 /** applique `f` à chaque entrée valide (f retourne null pour écarter) */
-const each = <T>(v: unknown, f: (r: Rec) => T | null): T[] => list(v).map(f).filter((x): x is T => x !== null);
+const each = <T>(v: unknown, f: (r: Rec) => T | null): T[] =>
+  list(v)
+    .map(f)
+    .filter((x): x is T => x !== null);
 
 function wallOf(r: Rec): Wall | null {
   const a = pt(r.a);
   const b = pt(r.b);
   if (!a || !b) return null;
-  return { id: str(r.id, uid()), a, b, thickness: num(r.thickness, DEFAULTS.thickness), height: num(r.height, DEFAULTS.height), status: status(r.status) };
+  return {
+    id: str(r.id, uid()),
+    a,
+    b,
+    thickness: num(r.thickness, DEFAULTS.thickness),
+    height: num(r.height, DEFAULTS.height),
+    status: status(r.status),
+  };
 }
 
 function openingOf(r: Rec): Opening | null {
@@ -359,16 +381,43 @@ function normalizeLevel(l: Rec, i: number): Level {
   };
 }
 
-/** Accepte l'ancien format (un seul plan) comme le nouveau (niveaux) ; tolère des données incomplètes ou mal typées. */
+// ---------- version du format de fichier ----------
+// À incrémenter quand le format change de façon incompatible, avec une étape dans migrate().
+// 0 : fichiers sans numéro (un seul plan à la racine, ou déjà des niveaux) ; 1 : numéro de version écrit.
+
+export const FORMAT_VERSION = 1;
+
+/** Fichier écrit par une version plus récente du logiciel. */
+export class FormatError extends Error {}
+
+/** Amène des données de n'importe quelle version au format courant. */
+export function migrate(raw: unknown): Rec {
+  const r: Rec = isRec(raw) ? { ...raw } : {};
+  const v = isNum(r.version) ? r.version : 0;
+  if (v > FORMAT_VERSION) {
+    throw new FormatError(
+      `Ce projet a été créé avec une version plus récente de YWC Architect (format ${v}, celle-ci gère jusqu'au format ${FORMAT_VERSION}). Mettez le logiciel à jour pour l'ouvrir.`,
+    );
+  }
+  if (v < 1 && !Array.isArray(r.levels) && Array.isArray(r.walls)) {
+    // ancien format : un seul plan à la racine
+    r.levels = [{ walls: r.walls, openings: r.openings, dimensions: r.dimensions, labels: r.labels }];
+  }
+  r.version = FORMAT_VERSION;
+  return r;
+}
+
+/** Accepte toutes les versions du format ; tolère des données incomplètes ou mal typées. */
 export function normalize(raw: unknown): Project {
-  const r: Rec = isRec(raw) ? raw : {};
-  const levels: Level[] = Array.isArray(r.levels)
-    ? list(r.levels).map(normalizeLevel)
-    : Array.isArray(r.walls)
-      ? [normalizeLevel(r, 0)]
-      : [];
+  const r = migrate(raw);
+  const levels: Level[] = list(r.levels).map(normalizeLevel);
   if (!levels.length) levels.push(newLevel('Rez-de-chaussée', 0));
-  return { levels, sections: each(r.sections, sectionOf), shots: each(r.shots, shotOf), settings: settingsOf(r.settings) };
+  return {
+    levels,
+    sections: each(r.sections, sectionOf),
+    shots: each(r.shots, shotOf),
+    settings: settingsOf(r.settings),
+  };
 }
 
 export const statusOf = (o: { status?: Status }): Status => o.status ?? 'existing';
@@ -495,6 +544,8 @@ export function photoNumbers(doc: Project): Map<string, number> {
   return out;
 }
 
+type Snapshot = Map<string, string>;
+
 export class Store {
   doc: Project = normalize({});
   /** niveau affiché / édité (hors historique) */
@@ -503,8 +554,10 @@ export class Store {
   images: Record<string, string> = {};
   /** incrémenté à chaque émission : sert à invalider les calculs en cache */
   version = 0;
-  private undoStack: string[] = [];
-  private redoStack: string[] = [];
+  private undoStack: Snapshot[] = [];
+  private redoStack: Snapshot[] = [];
+  /** dernier instantané pris : sert à partager les morceaux inchangés */
+  private lastSnap: Snapshot = new Map();
   private listeners = new Set<() => void>();
 
   get level(): Level {
@@ -539,9 +592,51 @@ export class Store {
     });
   }
 
+  /**
+   * Instantané du document, découpé en morceaux (une chaîne JSON par niveau et par collection) :
+   * un morceau identique au précédent réutilise la même chaîne, donc 100 niveaux d'annulation
+   * ne coûtent que les parties réellement modifiées.
+   */
+  private snapshot(): Snapshot {
+    const prev = this.lastSnap;
+    const snap: Snapshot = new Map();
+    const put = (key: string, value: unknown): void => {
+      if (value === undefined) return;
+      let json = JSON.stringify(value);
+      const old = prev.get(key);
+      if (old === json) json = old;
+      snap.set(key, json);
+    };
+    const d = this.doc;
+    put('levels', d.levels.length);
+    d.levels.forEach((l, i) => {
+      for (const [k, v] of Object.entries(l)) put(`L${i}.${k}`, v);
+    });
+    put('sections', d.sections);
+    put('shots', d.shots);
+    put('settings', d.settings);
+    this.lastSnap = snap;
+    return snap;
+  }
+
+  private restore(snap: Snapshot): void {
+    const levels: Record<string, unknown>[] = Array.from({ length: JSON.parse(snap.get('levels') ?? '0') }, () => ({}));
+    for (const [key, json] of snap) {
+      const m = /^L(\d+)\.(.+)$/.exec(key);
+      if (m) levels[Number(m[1])][m[2]] = JSON.parse(json);
+    }
+    this.doc = {
+      levels,
+      sections: JSON.parse(snap.get('sections') ?? '[]'),
+      shots: JSON.parse(snap.get('shots') ?? '[]'),
+      settings: JSON.parse(snap.get('settings') ?? '{}'),
+    } as unknown as Project;
+    this.lastSnap = snap;
+  }
+
   /** À appeler avant toute modification annulable. */
   checkpoint(): void {
-    this.undoStack.push(JSON.stringify(this.doc));
+    this.undoStack.push(this.snapshot());
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
   }
@@ -549,16 +644,16 @@ export class Store {
   undo(): void {
     const s = this.undoStack.pop();
     if (s === undefined) return;
-    this.redoStack.push(JSON.stringify(this.doc));
-    this.doc = JSON.parse(s);
+    this.redoStack.push(this.snapshot());
+    this.restore(s);
     this.emit();
   }
 
   redo(): void {
     const s = this.redoStack.pop();
     if (s === undefined) return;
-    this.undoStack.push(JSON.stringify(this.doc));
-    this.doc = JSON.parse(s);
+    this.undoStack.push(this.snapshot());
+    this.restore(s);
     this.emit();
   }
 
@@ -572,8 +667,9 @@ export class Store {
 
   /** Remplace tout le document (annulable). */
   load(raw: unknown, images: Record<string, string> = {}): void {
+    const doc = normalize(raw); // avant le checkpoint : un fichier refusé ne laisse pas d'entrée d'historique
     this.checkpoint();
-    this.doc = normalize(raw);
+    this.doc = doc;
     this.images = { ...this.images, ...images };
     this.levelId = sortedLevels(this.doc)[0].id;
     this.emit();
@@ -590,11 +686,16 @@ export class Store {
     return used;
   }
 
+  /** Document seul (sans images), avec le numéro de version du format. */
+  docJson(): string {
+    return JSON.stringify({ version: FORMAT_VERSION, ...this.doc });
+  }
+
   /** Document + images référencées, pour l'enregistrement. */
   serialize(): string {
     const used = this.imageIds();
     const images = Object.fromEntries(Object.entries(this.images).filter(([k]) => used.has(k)));
-    return JSON.stringify({ ...this.doc, images });
+    return JSON.stringify({ version: FORMAT_VERSION, ...this.doc, images });
   }
 
   addLevel(name: string, copyFrom?: Level): Level {

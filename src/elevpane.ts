@@ -20,7 +20,14 @@ function fillColor(fill: Fill, phase?: Status): string | null {
  * Dessine une coupe / élévation : écran = (ox + s·k, oy − z·k).
  * pt = pixels par point typographique (taille des textes indépendante du zoom).
  */
-export function paintElevation(ctx: CanvasRenderingContext2D, d: ElevDrawing, k: number, ox: number, oy: number, pt = 1.4): void {
+export function paintElevation(
+  ctx: CanvasRenderingContext2D,
+  d: ElevDrawing,
+  k: number,
+  ox: number,
+  oy: number,
+  pt = 1.4,
+): void {
   const X = (s: number) => ox + s * k;
   const Y = (z: number) => oy - z * k;
   const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
@@ -48,14 +55,21 @@ export function paintElevation(ctx: CanvasRenderingContext2D, d: ElevDrawing, k:
           ctx.fill();
         }
         if (sh.fill === 'cut' && sh.phase === 'demolish') {
-          hatch(ctx, sh.pts.map(([s, z]) => [X(s), Y(z)]));
+          hatch(
+            ctx,
+            sh.pts.map(([s, z]) => [X(s), Y(z)]),
+          );
           // les hachures ont remplacé le chemin : on retrace le contour
           ctx.beginPath();
           sh.pts.forEach(([s, z], i) => (i ? ctx.lineTo(X(s), Y(z)) : ctx.moveTo(X(s), Y(z))));
           ctx.closePath();
         }
         // le poché est cerné d'un trait fort
-        stroke(sh.fill === 'cut' && sh.pen !== 'none' ? 'thick' : sh.pen, sh.fill === 'cut' ? 'existing' : sh.phase, sh.dash);
+        stroke(
+          sh.fill === 'cut' && sh.pen !== 'none' ? 'thick' : sh.pen,
+          sh.fill === 'cut' ? 'existing' : sh.phase,
+          sh.dash,
+        );
       } else stroke(sh.pen, sh.phase, sh.dash);
     } else if (sh.t === 'circle') {
       ctx.beginPath();
@@ -103,7 +117,14 @@ function hatch(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
   ctx.restore();
 }
 
-function levelMark(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, sub: string | undefined, pt: number): void {
+function levelMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  sub: string | undefined,
+  pt: number,
+): void {
   ctx.fillStyle = INK;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1;
@@ -187,7 +208,10 @@ function dimension(
     const hw = (c * tw + s * th) / 2;
     const hh = (s * tw + c * th) / 2;
     const box = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
-    if (i === lifts.length - 1 || !placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1)) {
+    if (
+      i === lifts.length - 1 ||
+      !placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1)
+    ) {
       placed.push(box);
       lift = l;
       break;
@@ -326,7 +350,12 @@ export class ElevPane {
   }
 }
 
-export function fitView(d: ElevDrawing, W: number, H: number, m: { left: number; right: number; top: number; bottom: number }) {
+export function fitView(
+  d: ElevDrawing,
+  W: number,
+  H: number,
+  m: { left: number; right: number; top: number; bottom: number },
+) {
   const b = d.box;
   const bw = Math.max(0.5, b.s1 - b.s0);
   const bh = Math.max(0.5, b.z1 - b.z0);

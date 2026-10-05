@@ -131,9 +131,12 @@ ipcMain.handle('file:open', async () => {
   try {
     return { path: p, text: await fs.readFile(p, 'utf8') };
   } catch (e) {
-    dialog.showErrorBox('Ouverture impossible', `${p}
+    dialog.showErrorBox(
+      'Ouverture impossible',
+      `${p}
 
-${e.message}`);
+${e.message}`,
+    );
     return null;
   }
 });

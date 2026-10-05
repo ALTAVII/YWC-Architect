@@ -86,7 +86,7 @@ export function facades(level: Level, rooms: Room[]): Face[] {
     const tb = dot(B, u);
     faces.push({ no, u, c: dot(A, no), t0: Math.min(ta, tb), t1: Math.max(ta, tb), walls: [w] });
   }
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     outer: for (let i = 0; i < faces.length; i++) {
       for (let j = i + 1; j < faces.length; j++) {

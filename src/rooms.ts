@@ -282,7 +282,10 @@ export function computeRooms(project: Level): Room[] {
       perimeter,
       wallArea: Math.max(0, wallArea),
       wallIds: [...new Set(walls.map((w) => w.id))],
-      sides: sidesOf(ring, walls.map((w) => w.id)),
+      sides: sidesOf(
+        ring,
+        walls.map((w) => w.id),
+      ),
       name: style?.name ?? '',
       style,
       label,

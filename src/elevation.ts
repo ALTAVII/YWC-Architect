@@ -81,7 +81,10 @@ interface Frame {
 
 const S = (f: Frame, p: Pt) => (p.x - f.o.x) * f.u.x + (p.y - f.o.y) * f.u.y;
 const D = (f: Frame, p: Pt) => (p.x - f.o.x) * f.v.x + (p.y - f.o.y) * f.v.y;
-const planPt = (f: Frame, s: number, d: number): Pt => ({ x: f.o.x + f.u.x * s + f.v.x * d, y: f.o.y + f.u.y * s + f.v.y * d });
+const planPt = (f: Frame, s: number, d: number): Pt => ({
+  x: f.o.x + f.u.x * s + f.v.x * d,
+  y: f.o.y + f.u.y * s + f.v.y * d,
+});
 const min = (a: number[]) => Math.min(...a);
 const max = (a: number[]) => Math.max(...a);
 const unit = (a: Pt, b: Pt): Pt => {
@@ -171,9 +174,21 @@ const Ln = (pen: Pen, ...c: number[]): EShape => {
   return { t: 'line', pts, pen };
 };
 
-const Ci = (s: number, z: number, r: number, fill: Fill = 'none', pen: Pen = 'thin'): EShape => ({ t: 'circle', c: [s, z], r, fill, pen });
+const Ci = (s: number, z: number, r: number, fill: Fill = 'none', pen: Pen = 'thin'): EShape => ({
+  t: 'circle',
+  c: [s, z],
+  r,
+  fill,
+  pen,
+});
 
-const Tx = (s: number, z: number, str: string, size = 6): EShape => ({ t: 'text', at: [s, z], s: str, size, align: 'center' });
+const Tx = (s: number, z: number, str: string, size = 6): EShape => ({
+  t: 'text',
+  at: [s, z],
+  s: str,
+  size,
+  align: 'center',
+});
 
 /** Déplace / étire horizontalement des formes et leur applique un style. */
 function place(shapes: EShape[], ds: number, dz: number, kx = 1): EShape[] {
@@ -353,7 +368,11 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     case 'dishwasher':
       return [box, Ln('thin', -hw, 0.1, hw, 0.1), Ln('thin', -hw, h - 0.1, hw, h - 0.1), Tx(0, h / 2, 'LV')];
     case 'washing-machine':
-      return [box, Ln('thin', -hw, h - 0.12, hw, h - 0.12), Ci(0, (h - 0.12) / 2, Math.min(w, h) * 0.27, 'glass', 'normal')];
+      return [
+        box,
+        Ln('thin', -hw, h - 0.12, hw, h - 0.12),
+        Ci(0, (h - 0.12) / 2, Math.min(w, h) * 0.27, 'glass', 'normal'),
+      ];
     case 'fridge': {
       const m = h * 0.62;
       return [
@@ -371,18 +390,43 @@ function elevFront(type: string, w: number, h: number): EShape[] {
       const b = Math.min(0.19, hw);
       return [
         R(-t, 0.44, t, Math.max(h, 0.6)),
-        { t: 'poly', pts: [[-b, 0.4], [b, 0.4], [b * 0.62, 0], [-b * 0.62, 0]], fill: 'paper', pen: 'normal' },
+        {
+          t: 'poly',
+          pts: [
+            [-b, 0.4],
+            [b, 0.4],
+            [b * 0.62, 0],
+            [-b * 0.62, 0],
+          ],
+          fill: 'paper',
+          pen: 'normal',
+        },
         R(-b - 0.01, 0.4, b + 0.01, 0.44),
       ];
     }
     case 'washbasin':
       return [
         R(-0.07, 0, 0.07, h - 0.16),
-        { t: 'poly', pts: [[-hw, h], [hw, h], [hw * 0.8, h - 0.16], [-hw * 0.8, h - 0.16]], fill: 'paper', pen: 'normal' },
+        {
+          t: 'poly',
+          pts: [
+            [-hw, h],
+            [hw, h],
+            [hw * 0.8, h - 0.16],
+            [-hw * 0.8, h - 0.16],
+          ],
+          fill: 'paper',
+          pen: 'normal',
+        },
         Ln('normal', 0, h, 0, h + 0.12, 0.08, h + 0.12),
       ];
     case 'vanity':
-      return [R(-hw, 0.1, hw, h - 0.03), Ln('thin', 0, 0.1, 0, h - 0.03), R(-hw, h - 0.03, hw, h), Ln('normal', 0, h, 0, h + 0.15, 0.08, h + 0.15)];
+      return [
+        R(-hw, 0.1, hw, h - 0.03),
+        Ln('thin', 0, 0.1, 0, h - 0.03),
+        R(-hw, h - 0.03, hw, h),
+        Ln('normal', 0, h, 0, h + 0.15, 0.08, h + 0.15),
+      ];
     case 'shower':
       return [
         R(-hw, 0, hw, 0.06),
@@ -391,7 +435,11 @@ function elevFront(type: string, w: number, h: number): EShape[] {
         Ci(hw - 0.1, h - 0.08, 0.05, 'paper', 'normal'),
       ];
     case 'bathtub':
-      return [box, Ln('thin', -hw, h - 0.05, hw, h - 0.05), Ln('normal', hw - 0.15, h, hw - 0.15, h + 0.15, hw - 0.27, h + 0.15)];
+      return [
+        box,
+        Ln('thin', -hw, h - 0.05, hw, h - 0.05),
+        Ln('normal', hw - 0.15, h, hw - 0.15, h + 0.15, hw - 0.27, h + 0.15),
+      ];
     case 'radiator': {
       const out: EShape[] = [box];
       const n = Math.max(3, Math.round(w / 0.08));
@@ -416,7 +464,20 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     case 'drain':
       return [Ci(0, h / 2, Math.max(0.03, Math.min(hw, h / 2) * 0.8), 'ink', 'normal')];
     case 'light':
-      return [{ t: 'poly', pts: [[-0.15, 0], [0.15, 0], [0.06, h * 0.7], [-0.06, h * 0.7]], fill: 'paper', pen: 'normal' }, Ln('normal', 0, h * 0.7, 0, h)];
+      return [
+        {
+          t: 'poly',
+          pts: [
+            [-0.15, 0],
+            [0.15, 0],
+            [0.06, h * 0.7],
+            [-0.06, h * 0.7],
+          ],
+          fill: 'paper',
+          pen: 'normal',
+        },
+        Ln('normal', 0, h * 0.7, 0, h),
+      ];
     case 'vmc':
       return [box, Ln('thin', -hw * 0.6, h / 2, hw * 0.6, h / 2)];
     case 'panel': {
@@ -446,8 +507,13 @@ function elevFront(type: string, w: number, h: number): EShape[] {
     case 'table':
     case 'coffee-table':
     case 'desk': {
-      const out: EShape[] = [R(-hw, h - 0.04, hw, h), R(-hw + 0.03, 0, -hw + 0.08, h - 0.04), R(hw - 0.08, 0, hw - 0.03, h - 0.04)];
-      if (type === 'desk' && w > 0.9) out.push(R(hw - 0.48, h - 0.2, hw - 0.08, h - 0.04), Ln('normal', hw - 0.32, h - 0.12, hw - 0.24, h - 0.12));
+      const out: EShape[] = [
+        R(-hw, h - 0.04, hw, h),
+        R(-hw + 0.03, 0, -hw + 0.08, h - 0.04),
+        R(hw - 0.08, 0, hw - 0.03, h - 0.04),
+      ];
+      if (type === 'desk' && w > 0.9)
+        out.push(R(hw - 0.48, h - 0.2, hw - 0.08, h - 0.04), Ln('normal', hw - 0.32, h - 0.12, hw - 0.24, h - 0.12));
       return out;
     }
     case 'round-table':
@@ -499,7 +565,8 @@ function stairShapes(it: Item, f: Frame, z0: number, cut: boolean): EShape[] {
     const sf = S(f, { x: it.x, y: it.y }) - (run * it.d) / 2;
     const step = (run * it.d) / n;
     const pts: V2[] = [[sf, z0]];
-    for (let k = 0; k < n; k++) pts.push([sf + step * k, z0 + rise * (k + 1)], [sf + step * (k + 1), z0 + rise * (k + 1)]);
+    for (let k = 0; k < n; k++)
+      pts.push([sf + step * k, z0 + rise * (k + 1)], [sf + step * (k + 1), z0 + rise * (k + 1)]);
     pts.push([sf + step * n, z0 + it.h - Math.min(0.2, it.h / 3)], [sf + step, z0]);
     return [{ t: 'poly', pts, fill: cut ? 'cut' : 'paper', pen: cut ? 'normal' : 'thin' }];
   }
@@ -521,7 +588,10 @@ function itemShapes(it: Item, f: Frame, Z: number, final: boolean, cut: boolean)
     const r = (it.rot * Math.PI) / 180;
     // face avant de l'objet (+y local) tournée vers l'observateur (-v) ?
     const facing = Math.sin(r) * f.v.x - Math.cos(r) * f.v.y;
-    shapes = facing > 0.9 ? place(elevFront(it.type, it.w, it.h), (s0 + s1) / 2, z0, (s1 - s0) / it.w) : [R(s0, z0, s1, z0 + it.h)];
+    shapes =
+      facing > 0.9
+        ? place(elevFront(it.type, it.w, it.h), (s0 + s1) / 2, z0, (s1 - s0) / it.w)
+        : [R(s0, z0, s1, z0 + it.h)];
     // meuble traversé par le plan de coupe : contour épais
     if (cut) shapes = [R(s0, z0, s1, z0 + it.h, 'paper', 'thick'), ...shapes];
   }
@@ -530,7 +600,14 @@ function itemShapes(it: Item, f: Frame, Z: number, final: boolean, cut: boolean)
 }
 
 /** Porte ou fenêtre vue de face entre s0 et s1 ; hinge = côté des paumelles et sens d'ouverture (portes). */
-function openingShapes(kind: Opening['kind'], s0: number, s1: number, z0: number, z1: number, hinge?: { atS0: boolean; toward: boolean }): EShape[] {
+function openingShapes(
+  kind: Opening['kind'],
+  s0: number,
+  s1: number,
+  z0: number,
+  z1: number,
+  hinge?: { atS0: boolean; toward: boolean },
+): EShape[] {
   const f = Math.min(0.05, (s1 - s0) / 6, (z1 - z0) / 6);
   if (kind === 'window') {
     const out: EShape[] = [R(s0, z0, s1, z1), R(s0 + f, z0 + f, s1 - f, z1 - f, 'glass', 'thin')];
@@ -543,7 +620,16 @@ function openingShapes(kind: Opening['kind'], s0: number, s1: number, z0: number
     // triangle d'ouverture : la pointe est du côté des paumelles ; pointillés si le battant s'ouvre de l'autre côté
     const hs = hinge.atS0 ? s0 + f : s1 - f;
     const os = hinge.atS0 ? s1 - f : s0 + f;
-    out.push({ t: 'line', pts: [[os, z0], [hs, (z0 + z1 - f) / 2], [os, z1 - f]], pen: 'thin', dash: !hinge.toward });
+    out.push({
+      t: 'line',
+      pts: [
+        [os, z0],
+        [hs, (z0 + z1 - f) / 2],
+        [os, z1 - f],
+      ],
+      pen: 'thin',
+      dash: !hinge.toward,
+    });
     const k = hinge.atS0 ? -1 : 1;
     out.push(Ln('normal', os + k * 0.05, z0 + 1.0, os + k * 0.13, z0 + 1.0));
   }
@@ -577,7 +663,8 @@ interface Group {
 }
 
 /** Du plus loin au plus proche (algorithme du peintre). */
-const farFirst = (a: Group, b: Group) => (Math.abs(a.depth - b.depth) > 0.01 ? b.depth - a.depth : (b.mean ?? b.depth) - (a.mean ?? a.depth));
+const farFirst = (a: Group, b: Group) =>
+  Math.abs(a.depth - b.depth) > 0.01 ? b.depth - a.depth : (b.mean ?? b.depth) - (a.mean ?? a.depth);
 
 /** Mur vu au-delà du plan de coupe (ou en façade), avec ses ouvertures. */
 function wallBeyond(level: Level, w: Wall, f: Frame, Z: number, final: boolean, clip: boolean): Group | null {
@@ -590,7 +677,9 @@ function wallBeyond(level: Level, w: Wall, f: Frame, Z: number, final: boolean, 
   const s1 = max(ss);
   if (s1 - s0 < 1e-3) return null;
   const st = final ? 'existing' : statusOf(w);
-  const shapes: EShape[] = [{ ...R(s0, Z, s1, Z + w.height, BEYOND[st], 'thin'), ...(st === 'demolish' ? { dash: true } : {}) }];
+  const shapes: EShape[] = [
+    { ...R(s0, Z, s1, Z + w.height, BEYOND[st], 'thin'), ...(st === 'demolish' ? { dash: true } : {}) },
+  ];
   for (const o of level.openings) {
     if (o.wallId === w.id) shapes.push(...styled(openingIn(o, w, f, Z, s0, s1), { pen: 'thin' }));
   }
@@ -603,7 +692,8 @@ function wallCut(level: Level, w: Wall, f: Frame, Z: number, [s0, s1]: [number, 
   const da = D(f, w.a);
   const db = D(f, w.b);
   const along = Math.abs(da - db) > 1e-9 ? (da / (da - db)) * wallLength(w) : null;
-  const o = along === null ? undefined : level.openings.find((x) => x.wallId === w.id && Math.abs(along - x.pos) < x.width / 2);
+  const o =
+    along === null ? undefined : level.openings.find((x) => x.wallId === w.id && Math.abs(along - x.pos) < x.width / 2);
   const H = w.height;
   const cut = (z0: number, z1: number): EShape => ({ ...R(s0, Z + z0, s1, Z + z1, 'cut', 'normal'), phase });
   if (!o) return [cut(0, H)];
@@ -618,7 +708,8 @@ function wallCut(level: Level, w: Wall, f: Frame, Z: number, [s0, s1]: [number, 
   return out;
 }
 
-const levelFor = (lv: Level, final: boolean): Level => (final ? { ...lv, walls: lv.walls.filter((w) => statusOf(w) !== 'demolish') } : lv);
+const levelFor = (lv: Level, final: boolean): Level =>
+  final ? { ...lv, walls: lv.walls.filter((w) => statusOf(w) !== 'demolish') } : lv;
 
 /** Repères d'altitude et cotes de hauteur des niveaux. */
 function levelAnnotations(levels: Level[], sLeft: number, sRight: number): EShape[] {
@@ -700,7 +791,8 @@ export function wallElevation(doc: Project, level: Level, rooms: Room[], ri: num
   // du plus proche du mur au plus avancé ; les prises et arrivées restent visibles par-dessus
   found.sort((a, b) => (a.point === b.point ? a.q - b.q : a.point ? 1 : -1));
   for (const g of found) shapes.push(...g.shapes);
-  for (const p of points) shapes.push({ t: 'text', at: [p.s + 0.07, p.z], s: `h=${fmt(p.it.elev)}`, size: 6, align: 'left' });
+  for (const p of points)
+    shapes.push({ t: 'text', at: [p.s + 0.07, p.z], s: `h=${fmt(p.it.elev)}`, size: 6, align: 'left' });
 
   // murs de retour coupés, sol et plafond
   const ph = (w?: Wall): Status | undefined => (w && !final ? statusOf(w) : undefined);
@@ -715,8 +807,16 @@ export function wallElevation(doc: Project, level: Level, rooms: Room[], ri: num
   const detail = ticksS.filter((t, i, a) => a.findIndex((x) => Math.abs(x - t) < 0.005) === i).length > 2;
   if (detail) shapes.push(...chain(ticksS, -slab, -0.3, false));
   shapes.push(...chain([0, len], -slab, detail ? -0.65 : -0.3, false));
-  shapes.push(...chain(ticksZ.filter((z) => z >= -0.001 && z <= H + 0.001), len + tr, -0.4, true));
-  if (points.length) shapes.push(...chain([0, len, ...points.map((p) => Math.min(len, Math.max(0, p.s)))], H + slab, 0.3, false));
+  shapes.push(
+    ...chain(
+      ticksZ.filter((z) => z >= -0.001 && z <= H + 0.001),
+      len + tr,
+      -0.4,
+      true,
+    ),
+  );
+  if (points.length)
+    shapes.push(...chain([0, len, ...points.map((p) => Math.min(len, Math.max(0, p.s)))], H + slab, 0.3, false));
 
   const name = room.name || `Pièce ${ri + 1}`;
   return {
@@ -744,13 +844,19 @@ export function sectionDrawing(doc: Project, sec: Section, roomsOf: (l: Level) =
     const rooms = final ? computeRooms(lv) : roomsOf(lv0);
     // planchers (sauf le plus bas), percés par les trémies d'escalier
     if (li > 0) {
-      const holes = levels[li - 1].items.filter((i) => i.type === 'stairs').flatMap((i) => cutIntervals(f, itemCorners(i)));
+      const holes = levels[li - 1].items
+        .filter((i) => i.type === 'stairs')
+        .flatMap((i) => cutIntervals(f, itemCorners(i)));
       for (const r of rooms) {
-        for (const [s0, s1] of subtract(cutIntervals(f, r.poly), holes)) cut.push(R(s0, Z - SLAB, s1, Z, 'cut', 'normal'));
+        for (const [s0, s1] of subtract(cutIntervals(f, r.poly), holes))
+          cut.push(R(s0, Z - SLAB, s1, Z, 'cut', 'normal'));
         const fr = clipFront(f, r.poly);
         if (fr.length >= 3) {
           const ss = fr.map((p) => S(f, p));
-          groups.push({ depth: min(fr.map((p) => D(f, p))), shapes: [R(min(ss), Z - SLAB, max(ss), Z, 'paper', 'thin')] });
+          groups.push({
+            depth: min(fr.map((p) => D(f, p))),
+            shapes: [R(min(ss), Z - SLAB, max(ss), Z, 'paper', 'thin')],
+          });
         }
       }
     }
@@ -775,7 +881,11 @@ export function sectionDrawing(doc: Project, sec: Section, roomsOf: (l: Level) =
   });
   groups.sort(farFirst);
   const Z0 = levels[0].elevation;
-  const geometry = clipShapes([R(-1, Z0 - 0.3, L + 1, Z0, 'ground', 'none'), ...groups.flatMap((g) => g.shapes), ...cut], 0, L);
+  const geometry = clipShapes(
+    [R(-1, Z0 - 0.3, L + 1, Z0, 'ground', 'none'), ...groups.flatMap((g) => g.shapes), ...cut],
+    0,
+    L,
+  );
   const shapes: EShape[] = [...geometry, Ln('thick', 0, Z0, L, Z0), ...levelAnnotations(levels, 0, L)];
   const ticks = cutWalls.filter((s) => s > 0.005 && s < L - 0.005);
   if (ticks.length >= 2) shapes.push(...chain(ticks, Z0 - 0.3, -0.3, false));
@@ -785,7 +895,12 @@ export function sectionDrawing(doc: Project, sec: Section, roomsOf: (l: Level) =
 export const FACADES = ['nord', 'est', 'sud', 'ouest'];
 
 /** Façade vue de l'extérieur (0 = nord, 1 = est, 2 = sud, 3 = ouest), tous niveaux. */
-export function facadeDrawing(doc: Project, dir: number, levelId?: string, roomsOf?: (l: Level) => Room[]): ElevDrawing | null {
+export function facadeDrawing(
+  doc: Project,
+  dir: number,
+  levelId?: string,
+  roomsOf?: (l: Level) => Room[],
+): ElevDrawing | null {
   const r = (doc.settings.north * Math.PI) / 180;
   const N = { x: Math.sin(r), y: -Math.cos(r) };
   const E = { x: -N.y, y: N.x };
@@ -806,7 +921,11 @@ export function facadeDrawing(doc: Project, dir: number, levelId?: string, rooms
       for (const r of final ? computeRooms(lv) : roomsOf(lv0)) {
         const ss = r.poly.map((p) => S(f, p));
         const ds = r.poly.map((p) => D(f, p));
-        groups.push({ depth: min(ds), mean: ds.reduce((a, b) => a + b, 0) / ds.length, shapes: [R(min(ss), lv0.elevation - SLAB, max(ss), lv0.elevation, 'paper', 'thin')] });
+        groups.push({
+          depth: min(ds),
+          mean: ds.reduce((a, b) => a + b, 0) / ds.length,
+          shapes: [R(min(ss), lv0.elevation - SLAB, max(ss), lv0.elevation, 'paper', 'thin')],
+        });
       }
     }
   });
@@ -859,9 +978,17 @@ export function elevationEntries(doc: Project, level: Level, rooms: Room[]): Ele
       });
     });
   });
-  for (const s of doc.sections) out.push({ key: `section:${s.id}`, label: `Coupe ${s.name}-${s.name}`, group: 'Coupes', target: { kind: 'section', id: s.id } });
+  for (const s of doc.sections)
+    out.push({
+      key: `section:${s.id}`,
+      label: `Coupe ${s.name}-${s.name}`,
+      group: 'Coupes',
+      target: { kind: 'section', id: s.id },
+    });
   if (doc.levels.some((l) => l.walls.length)) {
-    FACADES.forEach((n, i) => out.push({ key: `facade:${i}`, label: `Façade ${n}`, group: 'Façades', target: { kind: 'facade', dir: i } }));
+    FACADES.forEach((n, i) =>
+      out.push({ key: `facade:${i}`, label: `Façade ${n}`, group: 'Façades', target: { kind: 'facade', dir: i } }),
+    );
   }
   return out;
 }
@@ -877,7 +1004,11 @@ export function findEntry(entries: ElevEntry[], t: ElevTarget | null, rooms: Roo
     if (pointInPoly(t.anchor, r.poly) && (ri < 0 || r.area < rooms[ri].area)) ri = i;
   });
   const has = (e: ElevEntry) => rooms[e.room!]?.sides[e.side!]?.wallIds.includes(t.wallId);
-  return walls.find((e) => e.room === ri && has(e)) ?? walls.find((e) => e.room === ri && e.side === t.side) ?? walls.find(has);
+  return (
+    walls.find((e) => e.room === ri && has(e)) ??
+    walls.find((e) => e.room === ri && e.side === t.side) ??
+    walls.find(has)
+  );
 }
 
 /** Face de pièce contre laquelle un objet est posé (pour afficher son élévation). */
@@ -896,7 +1027,8 @@ export function sideOfItem(rooms: Room[], it: Item): { room: number; side: numbe
       const ss = cs.map((p) => (p.x - sd.a.x) * u.x + (p.y - sd.a.y) * u.y);
       if (max(ss) < 0.01 || min(ss) > len - 0.01 || max(qs) <= 0.005 || min(qs) > 0.15) return;
       const cand = { room: ri, side: si, q: min(qs), facing: front.x * n.x + front.y * n.y };
-      if (!best || cand.q < best.q - 1e-3 || (Math.abs(cand.q - best.q) <= 1e-3 && cand.facing > best.facing)) best = cand;
+      if (!best || cand.q < best.q - 1e-3 || (Math.abs(cand.q - best.q) <= 1e-3 && cand.facing > best.facing))
+        best = cand;
     });
   });
   const b = best as { room: number; side: number } | null;
@@ -904,7 +1036,13 @@ export function sideOfItem(rooms: Room[], it: Item): { room: number; side: numbe
 }
 
 /** Dessin d'une entrée de la liste. */
-export function buildDrawing(doc: Project, e: ElevEntry, level: Level, rooms: Room[], roomsOf: (l: Level) => Room[]): ElevDrawing | null {
+export function buildDrawing(
+  doc: Project,
+  e: ElevEntry,
+  level: Level,
+  rooms: Room[],
+  roomsOf: (l: Level) => Room[],
+): ElevDrawing | null {
   const t = e.target;
   if (t.kind === 'wall') return wallElevation(doc, level, rooms, e.room!, e.side!);
   if (t.kind === 'section') {
@@ -926,7 +1064,13 @@ export function furnishedSides(level: Level, room: Room): number[] {
       const cs = itemCorners(it);
       const qs = cs.map((p) => (p.x - sd.a.x) * n.x + (p.y - sd.a.y) * n.y);
       const ss = cs.map((p) => (p.x - sd.a.x) * u.x + (p.y - sd.a.y) * u.y);
-      return min(qs) <= 0.15 && max(qs) > 0.005 && max(ss) > 0.01 && min(ss) < len - 0.01 && pointInPoly({ x: it.x, y: it.y }, room.poly);
+      return (
+        min(qs) <= 0.15 &&
+        max(qs) > 0.005 &&
+        max(ss) > 0.01 &&
+        min(ss) < len - 0.01 &&
+        pointInPoly({ x: it.x, y: it.y }, room.poly)
+      );
     });
     if (hasOpening || hasItem) out.push(si);
   });

@@ -29,6 +29,7 @@ import {
   Store,
   Wall,
   clampOpening,
+  FormatError,
   coincident,
   normalize,
   photoNumbers,
@@ -100,11 +101,11 @@ function warnStorage(): void {
 }
 function writeAutosave(): void {
   try {
-    localStorage.setItem(STORAGE_KEY, idb === 'ok' ? JSON.stringify(store.doc) : store.serialize());
+    localStorage.setItem(STORAGE_KEY, idb === 'ok' ? store.docJson() : store.serialize());
   } catch {
     // quota dépassé (images trop lourdes) : on garde au moins le plan
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store.doc));
+      localStorage.setItem(STORAGE_KEY, store.docJson());
     } catch {
       /* ignore */
     }
@@ -171,9 +172,12 @@ const hints: Record<Tool, string> = {
   wall: 'Clic : poser un point · Maj : angle droit · taper une longueur (cm, ou en m avec « . ») puis Entrée · double-clic / Échap : terminer · Alt : sans magnétisme',
   door: 'Cliquez sur un mur pour poser une porte',
   window: 'Cliquez sur un mur pour poser une fenêtre',
-  dimension: 'Cote : clic sur 2 points (les faces des murs sont accrochées), puis clic pour placer la ligne de cote · Échap : annuler',
-  section: 'Coupe : cliquez les 2 extrémités du trait de coupe, puis un 3e clic du côté à regarder · Maj : angle droit · Échap : annuler',
-  photo: "Photo : cliquez à l'endroit où la photo a été prise, puis choisissez une ou plusieurs photos · Échap : terminer",
+  dimension:
+    'Cote : clic sur 2 points (les faces des murs sont accrochées), puis clic pour placer la ligne de cote · Échap : annuler',
+  section:
+    'Coupe : cliquez les 2 extrémités du trait de coupe, puis un 3e clic du côté à regarder · Maj : angle droit · Échap : annuler',
+  photo:
+    "Photo : cliquez à l'endroit où la photo a été prise, puis choisissez une ou plusieurs photos · Échap : terminer",
   item: "Clic : poser l'objet (les objets muraux se plaquent contre les murs) · R : tourner de 90° · Échap : terminer",
   erase: 'Cliquez sur un élément pour le supprimer',
   calibrate: "Calibrage : cliquez deux points dont vous connaissez la distance réelle sur l'image",
@@ -181,24 +185,28 @@ const hints: Record<Tool, string> = {
 };
 
 plan.onTool = (t) => {
-  document.querySelectorAll<HTMLButtonElement>('#tools button').forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
+  document
+    .querySelectorAll<HTMLButtonElement>('#tools button')
+    .forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
   $('hint').textContent = t === 'item' ? `${catalogEntry(plan.itemType).label} — ${hints.item}` : hints[t];
   renderLibrary();
 };
-document.querySelectorAll<HTMLButtonElement>('#tools button').forEach((b) =>
-  b.addEventListener('click', () => plan.setTool(b.dataset.tool as Tool)),
-);
+document
+  .querySelectorAll<HTMLButtonElement>('#tools button')
+  .forEach((b) => b.addEventListener('click', () => plan.setTool(b.dataset.tool as Tool)));
 
 let view = 'split';
 function setView(v: string): void {
   view = v;
   $('main').className = v === 'split' ? 'split' : `v${v}`;
-  document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  document
+    .querySelectorAll<HTMLButtonElement>('#views button')
+    .forEach((b) => b.classList.toggle('active', b.dataset.view === v));
   refreshElev();
 }
-document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) =>
-  b.addEventListener('click', () => setView(b.dataset.view!)),
-);
+document
+  .querySelectorAll<HTMLButtonElement>('#views button')
+  .forEach((b) => b.addEventListener('click', () => setView(b.dataset.view!)));
 
 $<HTMLSelectElement>('grid').addEventListener('change', (e) => {
   plan.gridStep = parseFloat((e.target as HTMLSelectElement).value);
@@ -281,13 +289,14 @@ function loadProject(text: string): boolean {
     plan.fit();
     view3d.fit();
     return true;
-  } catch {
-    alert('Fichier de projet invalide.');
+  } catch (e) {
+    alert(e instanceof FormatError ? e.message : 'Fichier de projet invalide.');
     return false;
   }
 }
 
-const discardChanges = () => !isDirty() || confirm('Le projet en cours a des modifications non enregistrées. Continuer quand même ?');
+const discardChanges = () =>
+  !isDirty() || confirm('Le projet en cours a des modifications non enregistrées. Continuer quand même ?');
 
 function download(name: string, href: string): void {
   const a = document.createElement('a');
@@ -360,7 +369,9 @@ if (desktop) {
 
 // ---------- vue 3D ----------
 view3d.onMode = (m) => {
-  document.querySelectorAll<HTMLButtonElement>('#cam button[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === (m === 'walk' ? 'walk' : 'orbit')));
+  document
+    .querySelectorAll<HTMLButtonElement>('#cam button[data-cam]')
+    .forEach((b) => b.classList.toggle('active', b.dataset.cam === (m === 'walk' ? 'walk' : 'orbit')));
   $('walk-hint').hidden = m !== 'walk';
 };
 document.querySelectorAll<HTMLButtonElement>('#cam button[data-cam]').forEach((b) =>
@@ -513,7 +524,15 @@ async function reportPhotos(levels: Level[]): Promise<PdfPhoto[]> {
         const r = roomAt(rooms, ph.p);
         const room = r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : 'Hors pièce';
         const place = store.doc.levels.length > 1 ? `${room} (${level.name})` : room;
-        out.push({ num: nums.get(ph.id) ?? 0, dataUrl: src, w: img.naturalWidth, h: img.naturalHeight, place, caption: ph.caption, date: ph.date });
+        out.push({
+          num: nums.get(ph.id) ?? 0,
+          dataUrl: src,
+          w: img.naturalWidth,
+          h: img.naturalHeight,
+          place,
+          caption: ph.caption,
+          date: ph.date,
+        });
       } catch {
         /* image illisible : ignorée */
       }
@@ -532,7 +551,15 @@ async function reportShots(): Promise<PdfPhoto[]> {
       const img = await loadImage(src);
       const level = store.doc.levels.find((l) => l.id === x.levelId);
       const place = store.doc.levels.length > 1 && level ? `${x.name} (${level.name})` : x.name;
-      out.push({ num: i + 1, dataUrl: src, w: img.naturalWidth, h: img.naturalHeight, place, caption: '', date: x.created });
+      out.push({
+        num: i + 1,
+        dataUrl: src,
+        w: img.naturalWidth,
+        h: img.naturalHeight,
+        place,
+        caption: '',
+        date: x.created,
+      });
     } catch {
       /* image illisible : ignorée */
     }
@@ -640,8 +667,10 @@ window.addEventListener('keydown', (e) => {
   plan.modifiers(e);
   if (e.ctrlKey || e.metaKey) {
     const k = e.key.toLowerCase();
-    if (k === 'z') e.shiftKey ? store.redo() : store.undo();
-    else if (k === 'y') store.redo();
+    if (k === 'z') {
+      if (e.shiftKey) store.redo();
+      else store.undo();
+    } else if (k === 'y') store.redo();
     else if (k === 'c') doCopy();
     else if (k === 'x') {
       if (doCopy()) act((s) => removeSelection(store, s));
@@ -662,7 +691,16 @@ window.addEventListener('keydown', (e) => {
     act((s) => rotate90(store, s));
     return;
   }
-  const map: Record<string, Tool> = { v: 'select', w: 'wall', d: 'door', f: 'window', c: 'dimension', s: 'section', p: 'photo', e: 'erase' };
+  const map: Record<string, Tool> = {
+    v: 'select',
+    w: 'wall',
+    d: 'door',
+    f: 'window',
+    c: 'dimension',
+    s: 'section',
+    p: 'photo',
+    e: 'erase',
+  };
   const t = map[e.key.toLowerCase()];
   if (t) plan.setTool(t);
 });
@@ -761,7 +799,8 @@ function renderProps(): void {
     if (store.doc.settings.autoDims !== 'none') {
       const info = document.createElement('p');
       info.className = 'muted small';
-      info.textContent = 'Les cotes automatiques suivent les murs. Pour en déplacer ou supprimer une, convertissez-les en cotes manuelles.';
+      info.textContent =
+        'Les cotes automatiques suivent les murs. Pour en déplacer ou supprimer une, convertissez-les en cotes manuelles.';
       props.append(info, btns(button('Convertir en cotes manuelles', freezeAutoDims)));
     }
     return;
@@ -802,15 +841,22 @@ function renderProps(): void {
 }
 
 function multiProps(selection: SelItem[]): void {
-  const walls = selection.filter((s) => s.kind === 'wall').map((s) => store.wall(s.id)!).filter(Boolean);
-  const items = selection.filter((s) => s.kind === 'item').map((s) => store.item(s.id)!).filter(Boolean);
+  const walls = selection
+    .filter((s) => s.kind === 'wall')
+    .map((s) => store.wall(s.id)!)
+    .filter(Boolean);
+  const items = selection
+    .filter((s) => s.kind === 'item')
+    .map((s) => store.item(s.id)!)
+    .filter(Boolean);
   const info = document.createElement('p');
   info.className = 'muted';
   const parts = [
     walls.length && `${walls.length} mur${walls.length > 1 ? 's' : ''}`,
     items.length && `${items.length} objet${items.length > 1 ? 's' : ''}`,
     selection.filter((s) => s.kind === 'dim').length && `${selection.filter((s) => s.kind === 'dim').length} cote(s)`,
-    selection.filter((s) => s.kind === 'photo').length && `${selection.filter((s) => s.kind === 'photo').length} photo(s)`,
+    selection.filter((s) => s.kind === 'photo').length &&
+      `${selection.filter((s) => s.kind === 'photo').length} photo(s)`,
   ].filter(Boolean);
   info.textContent = `${selection.length} éléments : ${parts.join(', ')}`;
   props.append(info);
@@ -818,17 +864,27 @@ function multiProps(selection: SelItem[]): void {
   if (phased.length) {
     const cur = new Set(phased.map(statusOf));
     props.append(
-      field('Phase', cur.size === 1 ? [...cur][0] : '', (v) => edit(() => phased.forEach((x) => (x.status = v as Status))), {
-        select: cur.size === 1 ? statusOptions : [['', '— mixte —'], ...statusOptions],
-      }),
+      field(
+        'Phase',
+        cur.size === 1 ? [...cur][0] : '',
+        (v) => edit(() => phased.forEach((x) => (x.status = v as Status))),
+        {
+          select: cur.size === 1 ? statusOptions : [['', '— mixte —'], ...statusOptions],
+        },
+      ),
     );
   }
   if (walls.length) {
     props.append(
-      field('Épaisseur (m)', walls[0].thickness, (v) => {
-        const n = positive(v, 0.02);
-        if (n !== null) edit(() => walls.forEach((w) => (w.thickness = n)));
-      }, { step: 0.01 }),
+      field(
+        'Épaisseur (m)',
+        walls[0].thickness,
+        (v) => {
+          const n = positive(v, 0.02);
+          if (n !== null) edit(() => walls.forEach((w) => (w.thickness = n)));
+        },
+        { step: 0.01 },
+      ),
       field('Hauteur (m)', walls[0].height, (v) => {
         const n = positive(v, 0.1);
         if (n !== null) edit(() => walls.forEach((w) => (w.height = n)));
@@ -863,22 +919,32 @@ function wallProps(w: Wall): void {
         });
       });
     }),
-    field('Angle (°)', ((Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x) * 180) / Math.PI + 360) % 360, (v) => {
-      const deg = parseFloat(v);
-      if (!isFinite(deg)) return renderProps();
-      edit(() => {
-        const rad = (deg * Math.PI) / 180;
-        const L = wallLength(w);
-        const round = (n: number) => Math.round(n * 1e4) / 1e4;
-        const nb = { x: round(w.a.x + Math.cos(rad) * L), y: round(w.a.y + Math.sin(rad) * L) };
-        coincident(store.level, w.b).forEach((r) => (r.wall[r.end] = { ...nb }));
-      });
-    }, { step: 5 }),
+    field(
+      'Angle (°)',
+      ((Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x) * 180) / Math.PI + 360) % 360,
+      (v) => {
+        const deg = parseFloat(v);
+        if (!isFinite(deg)) return renderProps();
+        edit(() => {
+          const rad = (deg * Math.PI) / 180;
+          const L = wallLength(w);
+          const round = (n: number) => Math.round(n * 1e4) / 1e4;
+          const nb = { x: round(w.a.x + Math.cos(rad) * L), y: round(w.a.y + Math.sin(rad) * L) };
+          coincident(store.level, w.b).forEach((r) => (r.wall[r.end] = { ...nb }));
+        });
+      },
+      { step: 5 },
+    ),
     field('Phase', statusOf(w), (v) => edit(() => (w.status = v as Status)), { select: statusOptions }),
-    field('Épaisseur (m)', w.thickness, (v) => {
-      const n = positive(v, 0.02);
-      if (n !== null) edit(() => (w.thickness = n));
-    }, { step: 0.01 }),
+    field(
+      'Épaisseur (m)',
+      w.thickness,
+      (v) => {
+        const n = positive(v, 0.02);
+        if (n !== null) edit(() => (w.thickness = n));
+      },
+      { step: 0.01 },
+    ),
     field('Hauteur (m)', w.height, (v) => {
       const n = positive(v, 0.1);
       if (n !== null) edit(() => (w.height = n));
@@ -902,11 +968,18 @@ function openingProps(o: Opening): void {
   if (!w) return;
   props.append(
     field('Type', o.kind, (v) => edit(() => (o.kind = v as Opening['kind'])), {
-      select: [['door', 'Porte'], ['window', 'Fenêtre']],
+      select: [
+        ['door', 'Porte'],
+        ['window', 'Fenêtre'],
+      ],
     }),
     field('Largeur (m)', o.width, (v) => {
       const n = positive(v, 0.1);
-      if (n !== null) edit(() => { o.width = n; clampOpening(w, o); });
+      if (n !== null)
+        edit(() => {
+          o.width = n;
+          clampOpening(w, o);
+        });
     }),
     field('Hauteur (m)', o.height, (v) => {
       const n = positive(v, 0.1);
@@ -918,7 +991,11 @@ function openingProps(o: Opening): void {
     }),
     field('Position (m)', o.pos, (v) => {
       const n = positive(v, 0);
-      if (n !== null) edit(() => { o.pos = n; clampOpening(w, o); });
+      if (n !== null)
+        edit(() => {
+          o.pos = n;
+          clampOpening(w, o);
+        });
     }),
     btns(button('Supprimer', () => plan.deleteSelection(), 'red')),
   );
@@ -946,10 +1023,15 @@ function itemProps(it: Item): void {
       const n = positive(v, 0);
       if (n !== null) edit(() => (it.elev = n));
     }),
-    field('Rotation (°)', it.rot, (v) => {
-      const n = parseFloat(v);
-      if (isFinite(n)) edit(() => (it.rot = ((n % 360) + 360) % 360));
-    }, { step: 15 }),
+    field(
+      'Rotation (°)',
+      it.rot,
+      (v) => {
+        const n = parseFloat(v);
+        if (isFinite(n)) edit(() => (it.rot = ((n % 360) + 360) % 360));
+      },
+      { step: 15 },
+    ),
     field('Phase', statusOf(it), (v) => edit(() => (it.status = v as Status)), { select: statusOptions }),
     field('Couleur', it.color ?? e.color, (v) => edit(() => (it.color = v)), { color: true }),
     transformButtons(),
@@ -984,7 +1066,9 @@ function roomProps(r: Room): void {
   sw.append(custom);
   const info = document.createElement('div');
   info.innerHTML =
-    row('Surface au sol', `${fmt(r.area)} m²`) + row('Périmètre', `${fmt(r.perimeter)} m`) + row('Surface des murs', `${fmt(r.wallArea)} m²`);
+    row('Surface au sol', `${fmt(r.area)} m²`) +
+    row('Périmètre', `${fmt(r.perimeter)} m`) +
+    row('Surface des murs', `${fmt(r.wallArea)} m²`);
   const rooms = roomsOf(store);
   const ri = rooms.findIndex((x) => x.id === r.id);
   const mine = store.level.photos.filter((ph) => roomAt(rooms, ph.p) === r);
@@ -1025,7 +1109,9 @@ function sectionProps(sec: Section): void {
   props.append(
     title,
     info,
-    field('Nom', sec.name, (v) => v.trim() && edit(() => (sec.name = v.trim().slice(0, 3).toUpperCase())), { text: true }),
+    field('Nom', sec.name, (v) => v.trim() && edit(() => (sec.name = v.trim().slice(0, 3).toUpperCase())), {
+      text: true,
+    }),
     btns(
       button('Voir la coupe', () => showSection(sec.id)),
       button('Inverser le sens', () => edit(() => ([sec.a, sec.b] = [sec.b, sec.a]))),
@@ -1059,10 +1145,15 @@ function photoProps(ph: Photo): void {
     capLabel,
     cap,
     field('Date de prise de vue', ph.date ?? '', (v) => edit(() => (ph.date = v || undefined)), { date: true }),
-    field('Direction (°)', ph.dir ?? '', (v) => {
-      const n = parseFloat(v);
-      edit(() => (ph.dir = isFinite(n) ? ((n % 360) + 360) % 360 : undefined));
-    }, { step: 15 }),
+    field(
+      'Direction (°)',
+      ph.dir ?? '',
+      (v) => {
+        const n = parseFloat(v);
+        edit(() => (ph.dir = isFinite(n) ? ((n % 360) + 360) % 360 : undefined));
+      },
+      { step: 15 },
+    ),
     btns(
       button('Agrandir', () => openPhoto(ph.id)),
       button('Remplacer…', () => pickPhotos({ kind: 'replace', id: ph.id }, false)),
@@ -1115,7 +1206,7 @@ photoFile.addEventListener('change', async () => {
     }
   }
   if (!read.length) {
-    alert("Ces fichiers ne sont pas des images lisibles par le navigateur (formats acceptés : JPEG, PNG, WebP…).");
+    alert('Ces fichiers ne sont pas des images lisibles par le navigateur (formats acceptés : JPEG, PNG, WebP…).');
     return;
   }
   if (mode.kind === 'replace') {
@@ -1129,7 +1220,9 @@ photoFile.addEventListener('change', async () => {
   }
   store.checkpoint();
   // plusieurs photos au même endroit : repères alignés
-  const ids = read.map((r, i) => store.addPhoto({ x: mode.at.x + i * 0.45, y: mode.at.y }, addImage(r.dataUrl), { date: r.date }).id);
+  const ids = read.map(
+    (r, i) => store.addPhoto({ x: mode.at.x + i * 0.45, y: mode.at.y }, addImage(r.dataUrl), { date: r.date }).id,
+  );
   store.emit();
   plan.setTool('select');
   plan.select({ kind: 'photo', id: ids[0] });
@@ -1197,7 +1290,13 @@ function renderPhotos(): void {
     const name = r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : 'Hors pièce';
     groups.set(name, [...(groups.get(name) ?? []), ph]);
   }
-  const sig = JSON.stringify([[...groups].map(([n, l]) => [n, l.map((p) => p.id + p.caption + p.imageId)]), plan.selection, level.id, thumbs3.size, level.photos.filter((ph) => store.images[ph.imageId]).length]);
+  const sig = JSON.stringify([
+    [...groups].map(([n, l]) => [n, l.map((p) => p.id + p.caption + p.imageId)]),
+    plan.selection,
+    level.id,
+    thumbs3.size,
+    level.photos.filter((ph) => store.images[ph.imageId]).length,
+  ]);
   if (sig === photosSig) return;
   photosSig = sig;
   $('photos-count').textContent = level.photos.length ? `(${level.photos.length})` : '';
@@ -1227,7 +1326,13 @@ function showPhoto(): void {
   const r = roomAt(rooms, ph.p);
   const date = ph.date ? new Date(`${ph.date}T12:00:00`).toLocaleDateString('fr-FR') : '';
   $<HTMLImageElement>('photo-img').src = store.images[ph.imageId] ?? '';
-  $('photo-title').textContent = [`Photo ${photoNumbers(store.doc).get(ph.id)}`, r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : '', date].filter(Boolean).join(' — ');
+  $('photo-title').textContent = [
+    `Photo ${photoNumbers(store.doc).get(ph.id)}`,
+    r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : '',
+    date,
+  ]
+    .filter(Boolean)
+    .join(' — ');
   $('photo-caption').textContent = ph.caption;
   $<HTMLButtonElement>('photo-prev').disabled = viewer.i <= 0;
   $<HTMLButtonElement>('photo-next').disabled = viewer.i >= viewer.ids.length - 1;
@@ -1295,7 +1400,12 @@ function refreshElev(): void {
   $('elev-empty').hidden = !!d;
   const pdf = $<HTMLButtonElement>('elev-pdf');
   pdf.disabled = !d;
-  pdf.textContent = elevCurrent?.room !== undefined ? 'PDF de la pièce' : elevCurrent?.target.kind === 'facade' ? 'PDF des façades' : 'PDF des coupes';
+  pdf.textContent =
+    elevCurrent?.room !== undefined
+      ? 'PDF de la pièce'
+      : elevCurrent?.target.kind === 'facade'
+        ? 'PDF des façades'
+        : 'PDF des coupes';
   $<HTMLButtonElement>('elev-png').disabled = !d;
   plan.focus = d?.focus && (!d.focus.levelId || d.focus.levelId === level.id) ? d.focus : null;
   plan.invalidate();
@@ -1316,7 +1426,9 @@ function followSelection(): void {
     pick = cur?.room === ri ? cur : entries.find((e) => e.room === ri);
   } else if (sel.kind === 'wall' || sel.kind === 'opening') {
     const wid = sel.kind === 'wall' ? sel.id : store.opening(sel.id)?.wallId;
-    const cands = entries.filter((e) => e.room !== undefined && wid && rooms[e.room].sides[e.side!].wallIds.includes(wid));
+    const cands = entries.filter(
+      (e) => e.room !== undefined && wid && rooms[e.room].sides[e.side!].wallIds.includes(wid),
+    );
     pick = cands.find((e) => e.room === cur?.room) ?? cands[0];
   } else if (sel.kind === 'item') {
     const it = store.item(sel.id);
@@ -1350,7 +1462,13 @@ const stepElev = (d: number) => {
 $('elev-prev').addEventListener('click', () => stepElev(-1));
 $('elev-next').addEventListener('click', () => stepElev(1));
 $('elev-new').addEventListener('click', () => plan.setTool('section'));
-const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'vue';
+const slug = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase() || 'vue';
 $('elev-png').addEventListener('click', () => {
   const d = elevPane.drawing;
   if (d) download(`${slug(d.title)}.png`, elevPane.png());
@@ -1364,16 +1482,28 @@ $('elev-pdf').addEventListener('click', () => {
   let title: string;
   if (e.room !== undefined) {
     const r = rooms[e.room];
-    views = r.sides.map((_, si) => wallElevation(store.doc, level, rooms, e.room!, si)).filter((d): d is ElevDrawing => !!d);
+    views = r.sides
+      .map((_, si) => wallElevation(store.doc, level, rooms, e.room!, si))
+      .filter((d): d is ElevDrawing => !!d);
     title = `Élévations — ${r.name || `Pièce ${e.room + 1}`}`;
   } else if (e.target.kind === 'facade') {
-    views = [0, 1, 2, 3].map((i) => facadeDrawing(store.doc, i, level.id, (l) => roomsFor(l, store.version))).filter((d): d is ElevDrawing => !!d);
+    views = [0, 1, 2, 3]
+      .map((i) => facadeDrawing(store.doc, i, level.id, (l) => roomsFor(l, store.version)))
+      .filter((d): d is ElevDrawing => !!d);
     title = 'Façades';
   } else {
     views = store.doc.sections.map((s) => sectionDrawing(store.doc, s, (l) => roomsFor(l, store.version)));
     title = 'Coupes';
   }
-  const err = exportPdf([], { title, north: store.doc.settings.north, levelNames: false, scale: 0, format: 'a4', dims: 'walls', views: [{ title, drawings: views }] });
+  const err = exportPdf([], {
+    title,
+    north: store.doc.settings.north,
+    levelNames: false,
+    scale: 0,
+    format: 'a4',
+    dims: 'walls',
+    views: [{ title, drawings: views }],
+  });
   if (err) alert(err);
 });
 
@@ -1413,15 +1543,20 @@ function renderLevels(): void {
   if (store.doc.levels.length > 1) {
     lp.append(
       btns(
-        button('Supprimer ce niveau', () => {
-          if (!confirm(`Supprimer le niveau « ${l.name} » et tout son contenu ? (annulable avec Ctrl+Z)`)) return;
-          plan.select(null);
-          edit(() => store.removeLevel(l.id));
-        }, 'red'),
+        button(
+          'Supprimer ce niveau',
+          () => {
+            if (!confirm(`Supprimer le niveau « ${l.name} » et tout son contenu ? (annulable avec Ctrl+Z)`)) return;
+            plan.select(null);
+            edit(() => store.removeLevel(l.id));
+          },
+          'red',
+        ),
       ),
     );
   }
-  $('level-badge').textContent = store.doc.levels.length > 1 ? `${l.name} (${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)} m)` : '';
+  $('level-badge').textContent =
+    store.doc.levels.length > 1 ? `${l.name} (${l.elevation >= 0 ? '+' : ''}${fmt(l.elevation)} m)` : '';
   $('level-badge').hidden = store.doc.levels.length < 2;
 }
 const nextLevelName = () => {
@@ -1448,7 +1583,7 @@ function paintShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], lw: number)
     if (s.t === 'circle') ctx.arc(s.c.x, s.c.y, s.r, 0, Math.PI * 2);
     else s.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     if (s.t === 'poly') ctx.closePath();
-    const fill = s.t === 'line' ? 'none' : s.fill ?? 'none';
+    const fill = s.t === 'line' ? 'none' : (s.fill ?? 'none');
     if (fill !== 'none') {
       ctx.fillStyle = fill === 'ink' ? '#2b2f38' : '#ffffff';
       ctx.fill();
@@ -1480,7 +1615,9 @@ function renderLibrary(): void {
   const lib = $('library');
   lib.replaceChildren();
   for (const cat of CATEGORIES) {
-    const entries = CATALOG.filter((e) => e.cat === cat && (!q || norm(e.label).includes(norm(q)) || norm(cat).includes(norm(q))));
+    const entries = CATALOG.filter(
+      (e) => e.cat === cat && (!q || norm(e.label).includes(norm(q)) || norm(cat).includes(norm(q))),
+    );
     if (!entries.length) continue;
     const h = document.createElement('h4');
     h.textContent = cat;
@@ -1515,7 +1652,15 @@ $<HTMLInputElement>('bg-file').addEventListener('change', (e) => {
       // échelle provisoire : l'image fait 10 m de large, à calibrer ensuite
       const mpp = 10 / img.naturalWidth;
       edit(() => {
-        store.level.background = { imageId: id, x: 0, y: 0, mpp, pw: img.naturalWidth, ph: img.naturalHeight, opacity: 0.5 };
+        store.level.background = {
+          imageId: id,
+          x: 0,
+          y: 0,
+          mpp,
+          pw: img.naturalWidth,
+          ph: img.naturalHeight,
+          opacity: 0.5,
+        };
       });
       plan.fit();
       plan.setTool('calibrate');
@@ -1548,14 +1693,24 @@ function renderBackground(): void {
   const bg = store.level.background;
   if (!bg) return;
   bp.append(
-    field('Opacité', bg.opacity, (v) => {
-      bg.opacity = parseFloat(v);
-      store.emit();
-    }, { range: [0.05, 1, 0.05], live: true }),
-    field('Largeur réelle (m)', bg.pw * bg.mpp, (v) => {
-      const n = positive(v, 0.1);
-      if (n !== null) edit(() => (bg.mpp = n / bg.pw));
-    }, { step: 0.1 }),
+    field(
+      'Opacité',
+      bg.opacity,
+      (v) => {
+        bg.opacity = parseFloat(v);
+        store.emit();
+      },
+      { range: [0.05, 1, 0.05], live: true },
+    ),
+    field(
+      'Largeur réelle (m)',
+      bg.pw * bg.mpp,
+      (v) => {
+        const n = positive(v, 0.1);
+        if (n !== null) edit(() => (bg.mpp = n / bg.pw));
+      },
+      { step: 0.1 },
+    ),
     btns(
       button('Calibrer', () => plan.setTool('calibrate')),
       button('Déplacer', () => plan.setTool('bgmove')),
@@ -1572,23 +1727,41 @@ function renderRenderProps(): void {
     store.emit();
   };
   const [mm, dd] = s.date.split('-');
-  const hour = field(`Heure : ${hourLabel(s.hour)}`, s.hour, (v) => {
-    set(() => (s.hour = parseFloat(v)));
-    hour.firstChild!.textContent = `Heure : ${hourLabel(s.hour)}`;
-  }, { range: [4, 22, 0.25], live: true });
+  const hour = field(
+    `Heure : ${hourLabel(s.hour)}`,
+    s.hour,
+    (v) => {
+      set(() => (s.hour = parseFloat(v)));
+      hour.firstChild!.textContent = `Heure : ${hourLabel(s.hour)}`;
+    },
+    { range: [4, 22, 0.25], live: true },
+  );
   $('render-props').replaceChildren(
     field('Affichage', s.render, (v) => set(() => (s.render = v as 'phases' | 'final')), {
-      select: [['phases', 'Phases des travaux'], ['final', 'Après travaux']],
+      select: [
+        ['phases', 'Phases des travaux'],
+        ['final', 'Après travaux'],
+      ],
     }),
     checkbox('Tous les niveaux', s.showAllLevels, (v) => set(() => (s.showAllLevels = v))),
-    field('Nord (°)', s.north, (v) => {
-      const n = parseFloat(v);
-      if (isFinite(n)) set(() => (s.north = ((n % 360) + 360) % 360));
-    }, { step: 5 }),
-    field('Latitude (°)', s.latitude, (v) => {
-      const n = parseFloat(v);
-      if (isFinite(n) && Math.abs(n) <= 90) set(() => (s.latitude = n));
-    }, { step: 0.5 }),
+    field(
+      'Nord (°)',
+      s.north,
+      (v) => {
+        const n = parseFloat(v);
+        if (isFinite(n)) set(() => (s.north = ((n % 360) + 360) % 360));
+      },
+      { step: 5 },
+    ),
+    field(
+      'Latitude (°)',
+      s.latitude,
+      (v) => {
+        const n = parseFloat(v);
+        if (isFinite(n) && Math.abs(n) <= 90) set(() => (s.latitude = n));
+      },
+      { step: 0.5 },
+    ),
     field('Date', `2026-${mm}-${dd}`, (v) => v && set(() => (s.date = v.slice(5))), { date: true }),
     hour,
   );

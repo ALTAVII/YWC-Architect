@@ -18,7 +18,15 @@ export interface CatalogEntry {
   color: string;
 }
 
-export const CATEGORIES = ['Séjour', 'Chambre', 'Cuisine', 'Salle de bain', 'Électricité', 'Chauffage & plomberie', 'Structure'];
+export const CATEGORIES = [
+  'Séjour',
+  'Chambre',
+  'Cuisine',
+  'Salle de bain',
+  'Électricité',
+  'Chauffage & plomberie',
+  'Structure',
+];
 
 const E = (
   type: string,
@@ -132,7 +140,12 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'armchair': {
       const arm = Math.min(0.18, w * 0.15);
       const back = Math.min(0.22, d * 0.25);
-      const s: Shape[] = [box, rect(-hw, -hd, hw, -hd + back), rect(-hw, -hd, -hw + arm, hd), rect(hw - arm, -hd, hw, hd)];
+      const s: Shape[] = [
+        box,
+        rect(-hw, -hd, hw, -hd + back),
+        rect(-hw, -hd, -hw + arm, hd),
+        rect(hw - arm, -hd, hw, hd),
+      ];
       const seats = type === 'sofa' ? 3 : 1;
       for (let i = 1; i < seats; i++) {
         const x = -hw + arm + ((w - 2 * arm) * i) / seats;
@@ -171,7 +184,12 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'cooktop': {
       const r = Math.min(w, d) * 0.13;
       const s: Shape[] = [box];
-      for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      for (const [cx, cy] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ]) {
         s.push({ t: 'circle', c: { x: (cx * w) / 4.2, y: (cy * d) / 4.2 }, r, fill: 'none' });
       }
       return s;
@@ -181,7 +199,11 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'dishwasher':
       return [box, label('LV', w, d)];
     case 'washing-machine':
-      return [box, { t: 'circle', c: { x: 0, y: 0.03 }, r: Math.min(w, d) * 0.3, fill: 'none' }, label('LL', w, d, 0.03)];
+      return [
+        box,
+        { t: 'circle', c: { x: 0, y: 0.03 }, r: Math.min(w, d) * 0.3, fill: 'none' },
+        label('LL', w, d, 0.03),
+      ];
     case 'wc':
       return [
         rect(-hw, -hd, hw, -hd + 0.18),
@@ -195,7 +217,12 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'vanity':
       return [box, { t: 'poly', pts: ellipse(0, 0.02, Math.min(0.25, hw * 0.6), hd * 0.6), fill: 'none' }];
     case 'shower':
-      return [box, line(-hw, -hd, hw, hd), line(-hw, hd, hw, -hd), { t: 'circle', c: { x: 0, y: 0 }, r: 0.04, fill: 'paper' }];
+      return [
+        box,
+        line(-hw, -hd, hw, hd),
+        line(-hw, hd, hw, -hd),
+        { t: 'circle', c: { x: 0, y: 0 }, r: 0.04, fill: 'paper' },
+      ];
     case 'bathtub': {
       const m = 0.07;
       return [
@@ -214,9 +241,16 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     }
     case 'outlet':
       // demi-cercle tourné vers la pièce, relié au mur
-      return [line(0, -hd, 0, -hd + d * 0.35), { t: 'line', pts: ellipse(0, hd * 0.4, hw * 0.55, d * 0.45, Math.PI, 0, 12) }, line(-hw * 0.55, hd * 0.4, hw * 0.55, hd * 0.4)];
+      return [
+        line(0, -hd, 0, -hd + d * 0.35),
+        { t: 'line', pts: ellipse(0, hd * 0.4, hw * 0.55, d * 0.45, Math.PI, 0, 12) },
+        line(-hw * 0.55, hd * 0.4, hw * 0.55, hd * 0.4),
+      ];
     case 'switch':
-      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd) * 0.8, fill: 'paper' }, line(0, 0, hw * 0.9, hd * 1.6)];
+      return [
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd) * 0.8, fill: 'paper' },
+        line(0, 0, hw * 0.9, hd * 1.6),
+      ];
     case 'rj45':
       return [box, label('RJ', w, d)];
     case 'light': {
@@ -242,7 +276,10 @@ export function symbol(type: string, w: number, d: number): Shape[] {
     case 'drain':
       return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'ink' }];
     case 'vmc':
-      return [{ t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' }, { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd) * 0.5, fill: 'none' }];
+      return [
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd), fill: 'paper' },
+        { t: 'circle', c: { x: 0, y: 0 }, r: Math.min(hw, hd) * 0.5, fill: 'none' },
+      ];
     case 'stairs': {
       // marches perpendiculaires à la longueur ; on monte vers le dos (-y)
       const s: Shape[] = [box];

@@ -27,7 +27,8 @@ import {
 import { Mover, SelItem, movers, removeSelection } from './ops';
 import { Room, pointInPoly, roomsOf } from './rooms';
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'dimension' | 'item' | 'section' | 'photo' | 'erase' | 'calibrate' | 'bgmove';
+export type Tool =
+  'select' | 'wall' | 'door' | 'window' | 'dimension' | 'item' | 'section' | 'photo' | 'erase' | 'calibrate' | 'bgmove';
 
 /** Mur ou façade regardé dans le volet des élévations, souligné sur le plan (v = sens du regard). */
 export interface Focus {
@@ -126,7 +127,10 @@ export class Plan2D {
   private altKey = false;
   private images = new Map<string, HTMLImageElement>();
 
-  constructor(private canvas: HTMLCanvasElement, private store: Store) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private store: Store,
+  ) {
     this.ctx = canvas.getContext('2d')!;
     this.ox = canvas.clientWidth / 2;
     this.oy = canvas.clientHeight / 2;
@@ -223,7 +227,10 @@ export class Plan2D {
       const minY = Math.min(...ys);
       const maxY = Math.max(...ys);
       const m = 70;
-      this.scale = Math.min(200, Math.max(10, Math.min((W - 2 * m) / Math.max(maxX - minX, 1), (H - 2 * m) / Math.max(maxY - minY, 1))));
+      this.scale = Math.min(
+        200,
+        Math.max(10, Math.min((W - 2 * m) / Math.max(maxX - minX, 1), (H - 2 * m) / Math.max(maxY - minY, 1))),
+      );
       this.ox = W / 2 - ((minX + maxX) / 2) * this.scale;
       this.oy = H / 2 - ((minY + maxY) / 2) * this.scale;
     }
@@ -263,7 +270,12 @@ export class Plan2D {
       this.deleteSelection();
       return true;
     }
-    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
     if (arrows[e.key] && this.selection.length) {
       const k = (e.shiftKey ? 10 : 1) * this.step;
       const [dx, dy] = arrows[e.key];
@@ -693,7 +705,9 @@ export class Plan2D {
   /** Hauteur d'un escalier : jusqu'au sol du niveau supérieur s'il existe. */
   private stairsHeight(): number {
     const level = this.store.level;
-    const above = this.store.doc.levels.filter((l) => l.elevation > level.elevation).sort((a, b) => a.elevation - b.elevation)[0];
+    const above = this.store.doc.levels
+      .filter((l) => l.elevation > level.elevation)
+      .sort((a, b) => a.elevation - b.elevation)[0];
     return round(above ? above.elevation - level.elevation : level.height + 0.2, 3);
   }
 
@@ -734,7 +748,9 @@ export class Plan2D {
     if (shift) {
       // Maj+clic : ajoute / retire de la sélection ; Maj+glisser dans le vide : ajoute une zone
       if (h) {
-        this.select(this.selection.some((s) => same(s, h)) ? this.selection.filter((s) => !same(s, h)) : [...this.selection, h]);
+        this.select(
+          this.selection.some((s) => same(s, h)) ? this.selection.filter((s) => !same(s, h)) : [...this.selection, h],
+        );
       } else {
         this.drag = { kind: 'marquee', start: wp, end: wp, add: true };
       }
@@ -775,7 +791,11 @@ export class Plan2D {
       this.oy = d.oy + e.clientY - d.sy;
     } else if (d?.kind === 'refs') {
       begin(d);
-      const p = this.snap(wp, false, d.refs.map((r) => r.wall[r.end]));
+      const p = this.snap(
+        wp,
+        false,
+        d.refs.map((r) => r.wall[r.end]),
+      );
       d.refs.forEach((r) => (r.wall[r.end] = { ...p }));
       this.clampOpenings();
       this.store.emit();
@@ -839,7 +859,10 @@ export class Plan2D {
         this.store.emit();
       }
     } else {
-      this.cursor = this.tool === 'item' || this.tool === 'calibrate' || (this.tool === 'section' && this.secB) ? wp : this.snap(wp, e.shiftKey);
+      this.cursor =
+        this.tool === 'item' || this.tool === 'calibrate' || (this.tool === 'section' && this.secB)
+          ? wp
+          : this.snap(wp, e.shiftKey);
       this.preview = this.tool === 'door' || this.tool === 'window' ? this.nearestWall(wp) : null;
     }
     this.invalidate();
@@ -861,7 +884,9 @@ export class Plan2D {
         const found: SelItem[] = [
           ...l.walls.filter((w) => inside(w.a) && inside(w.b)).map((w) => ({ kind: 'wall' as const, id: w.id })),
           ...l.items.filter((i) => inside(i)).map((i) => ({ kind: 'item' as const, id: i.id })),
-          ...l.dimensions.filter((dm) => inside(dm.a) && inside(dm.b)).map((dm) => ({ kind: 'dim' as const, id: dm.id })),
+          ...l.dimensions
+            .filter((dm) => inside(dm.a) && inside(dm.b))
+            .map((dm) => ({ kind: 'dim' as const, id: dm.id })),
           ...l.photos.filter((ph) => inside(ph.p)).map((ph) => ({ kind: 'photo' as const, id: ph.id })),
         ];
         const base = d.add ? this.selection : [];
@@ -1005,7 +1030,7 @@ export class Plan2D {
     const { ctx } = this;
     const selected = this.isSelected('room', r.id);
     this.path(r.inner.map((p) => this.screen(p)));
-    ctx.fillStyle = selected ? COLORS.roomSel : floorById(r.style?.floor)?.tint ?? COLORS.room;
+    ctx.fillStyle = selected ? COLORS.roomSel : (floorById(r.style?.floor)?.tint ?? COLORS.room);
     ctx.fill();
     if (selected) {
       ctx.strokeStyle = COLORS.sel;
@@ -1055,7 +1080,7 @@ export class Plan2D {
       if (s.t === 'circle') ctx.arc(s.c.x, s.c.y, s.r, 0, Math.PI * 2);
       else s.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
       if (s.t === 'poly') ctx.closePath();
-      const fill = s.t === 'line' ? 'none' : s.fill ?? 'none';
+      const fill = s.t === 'line' ? 'none' : (s.fill ?? 'none');
       if (fill !== 'none') {
         ctx.fillStyle = fill === 'ink' ? ink : '#ffffff';
         ctx.fill();
@@ -1084,7 +1109,14 @@ export class Plan2D {
   private drawItem(it: Item): void {
     const selected = this.isSelected('item', it.id);
     const st = statusOf(it);
-    this.drawShapes(symbol(it.type, it.w, it.d), it, it.rot, selected ? COLORS.sel : ITEM_INK[st], 1, st === 'demolish');
+    this.drawShapes(
+      symbol(it.type, it.w, it.d),
+      it,
+      it.rot,
+      selected ? COLORS.sel : ITEM_INK[st],
+      1,
+      st === 'demolish',
+    );
     if (selected) {
       const { ctx } = this;
       this.path(itemCorners(it, 3 / this.scale).map((p) => this.screen(p)));
@@ -1120,7 +1152,10 @@ export class Plan2D {
     ctx.globalAlpha = ghost ? 0.6 : 1;
     ctx.lineWidth = selected ? 2 : auto ? 1 : 1.2;
     // lignes d'attache
-    for (const [pt, q] of [[d.a, g.p0], [d.b, g.p1]] as [Pt, Pt][]) {
+    for (const [pt, q] of [
+      [d.a, g.p0],
+      [d.b, g.p1],
+    ] as [Pt, Pt][]) {
       const a = s({ x: pt.x + g.n.x * gap, y: pt.y + g.n.y * gap });
       const b = s({ x: q.x + g.n.x * over, y: q.y + g.n.y * over });
       ctx.beginPath();
@@ -1212,7 +1247,10 @@ export class Plan2D {
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const [p, sgn] of [[a, -1], [b, 1]] as [Pt, number][]) {
+    for (const [p, sgn] of [
+      [a, -1],
+      [b, 1],
+    ] as [Pt, number][]) {
       const tip = { x: p.x + v.x * 18, y: p.y + v.y * 18 };
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
@@ -1318,7 +1356,11 @@ export class Plan2D {
     const used = new Set([...level.walls.map(statusOf), ...level.items.map(statusOf)]);
     if (used.size <= 1 && !used.has('demolish') && !used.has('new')) return;
     const { ctx } = this;
-    const items: [Status, string][] = [['existing', 'Existant'], ['demolish', 'À démolir'], ['new', 'À construire']];
+    const items: [Status, string][] = [
+      ['existing', 'Existant'],
+      ['demolish', 'À démolir'],
+      ['new', 'À construire'],
+    ];
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -1625,7 +1667,15 @@ export class Plan2D {
     if (this.preview && (this.tool === 'door' || this.tool === 'window')) {
       const { wall, pos } = this.preview;
       const d = DEFAULTS[this.tool];
-      const o: Opening = { id: '', wallId: wall.id, pos, width: d.width, height: d.height, sill: d.sill, kind: this.tool };
+      const o: Opening = {
+        id: '',
+        wallId: wall.id,
+        pos,
+        width: d.width,
+        height: d.height,
+        sill: d.sill,
+        kind: this.tool,
+      };
       clampOpening(wall, o);
       this.path(this.openingRect(o, wall, 0, wall.thickness));
       ctx.fillStyle = COLORS.preview;

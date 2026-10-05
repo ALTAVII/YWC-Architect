@@ -3,11 +3,29 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { buildItem, mat } from './furniture3d';
 import { DEFAULT_WALL, FloorMaterial, floorById } from './materials';
-import { Item, Level, Pt, SLAB, Store, Wall, itemCorners, sortedLevels, statusOf, wallDir, wallExtents, wallLength } from './model';
+import {
+  Item,
+  Level,
+  Pt,
+  SLAB,
+  Store,
+  Wall,
+  itemCorners,
+  sortedLevels,
+  statusOf,
+  wallDir,
+  wallExtents,
+  wallLength,
+} from './model';
 import { Room, computeRooms, pointInPoly, roomsFor } from './rooms';
 import { sunDirection } from './sun';
 
-const demolishMat = new THREE.MeshStandardMaterial({ color: 0xf2c230, transparent: true, opacity: 0.55, roughness: 0.9 });
+const demolishMat = new THREE.MeshStandardMaterial({
+  color: 0xf2c230,
+  transparent: true,
+  opacity: 0.55,
+  roughness: 0.9,
+});
 const newMat = new THREE.MeshStandardMaterial({ color: 0xe58b84, roughness: 0.9 });
 const doorMat = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.6 });
 const frameMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
@@ -38,7 +56,10 @@ export class View3D {
   private clock = new THREE.Clock();
   private floorTextures = new Map<string, THREE.MeshStandardMaterial>();
 
-  constructor(private host: HTMLElement, private store: Store) {
+  constructor(
+    private host: HTMLElement,
+    private store: Store,
+  ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.shadowMap.enabled = true;
@@ -53,7 +74,10 @@ export class View3D {
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun, this.sun.target);
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xc9d2bf, roughness: 1 }));
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(400, 400),
+      new THREE.MeshStandardMaterial({ color: 0xc9d2bf, roughness: 1 }),
+    );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.01;
     ground.receiveShadow = true;
@@ -179,10 +203,12 @@ export class View3D {
       this.controls.enabled = false;
       // départ au centre de la première pièce du niveau, à hauteur d'yeux
       const rooms = roomsFor(this.store.level, this.store.version);
-      const start = rooms.length ? [...rooms].sort((a, b) => b.area - a.area)[0].label : (() => {
-        const b = this.bounds();
-        return b ? { x: b.cx, y: b.cz } : { x: 0, y: 0 };
-      })();
+      const start = rooms.length
+        ? [...rooms].sort((a, b) => b.area - a.area)[0].label
+        : (() => {
+            const b = this.bounds();
+            return b ? { x: b.cx, y: b.cz } : { x: 0, y: 0 };
+          })();
       this.camera.position.set(start.x, this.store.level.elevation + EYE, start.y);
       this.camera.rotation.set(0, 0, 0);
     } else {
@@ -198,8 +224,10 @@ export class View3D {
   private stepWalk(dt: number): void {
     if (!this.walk.isLocked) return;
     const k = this.keys;
-    const fwd = (k.has('KeyW') || k.has('KeyZ') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    const side = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('KeyQ') || k.has('ArrowLeft') ? 1 : 0);
+    const fwd =
+      (k.has('KeyW') || k.has('KeyZ') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const side =
+      (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('KeyQ') || k.has('ArrowLeft') ? 1 : 0);
     if (!fwd && !side) return;
     const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.5 : 1.6) * dt;
     const dir = new THREE.Vector3();
@@ -227,7 +255,9 @@ export class View3D {
       const along = vx * d.x + vy * d.y;
       const perp = Math.abs(-vx * d.y + vy * d.x);
       if (along < -RADIUS || along > L + RADIUS || perp > w.thickness / 2 + RADIUS) continue;
-      const door = level.openings.some((o) => o.wallId === w.id && o.kind === 'door' && Math.abs(along - o.pos) < o.width / 2 - 0.08);
+      const door = level.openings.some(
+        (o) => o.wallId === w.id && o.kind === 'door' && Math.abs(along - o.pos) < o.width / 2 - 0.08,
+      );
       if (!door) return true;
     }
     return false;
@@ -311,7 +341,10 @@ export class View3D {
         .map((h) => shrink(clipConvex(r.inner, h), 0.01))
         .filter((h) => h.length >= 3 && Math.abs(area(h)) > 0.01);
       // revêtement
-      const floor = new THREE.Mesh(new THREE.ShapeGeometry(this.shape(r.inner, holes)), this.floorMaterial(floorById(r.style?.floor)));
+      const floor = new THREE.Mesh(
+        new THREE.ShapeGeometry(this.shape(r.inner, holes)),
+        this.floorMaterial(floorById(r.style?.floor)),
+      );
       floor.rotation.x = -Math.PI / 2;
       floor.position.y = 0.004;
       floor.receiveShadow = true;
@@ -464,10 +497,11 @@ function clipConvex(subject: Pt[], convex: Pt[]): Pt[] {
   return out;
 }
 
-const area = (pts: Pt[]): number => pts.reduce((s, p, i) => {
-  const q = pts[(i + 1) % pts.length];
-  return s + p.x * q.y - q.x * p.y;
-}, 0) / 2;
+const area = (pts: Pt[]): number =>
+  pts.reduce((s, p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return s + p.x * q.y - q.x * p.y;
+  }, 0) / 2;
 
 function shrink(pts: Pt[], d: number): Pt[] {
   if (pts.length < 3) return pts;

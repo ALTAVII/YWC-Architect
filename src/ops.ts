@@ -40,7 +40,12 @@ export function movers(store: Store, sel: SelItem[]): Mover[] {
   for (const s of sel) {
     if (s.kind === 'item') {
       const it = store.item(s.id);
-      if (it) out.set(`i:${it.id}`, { key: `i:${it.id}`, get: () => ({ x: it.x, y: it.y }), set: (p) => ((it.x = p.x), (it.y = p.y)) });
+      if (it)
+        out.set(`i:${it.id}`, {
+          key: `i:${it.id}`,
+          get: () => ({ x: it.x, y: it.y }),
+          set: (p) => ((it.x = p.x), (it.y = p.y)),
+        });
     } else if (s.kind === 'dim') {
       const d = store.dimension(s.id);
       if (d) {
@@ -62,7 +67,8 @@ export function movers(store: Store, sel: SelItem[]): Mover[] {
   for (const room of roomsOf(store)) {
     if (!room.wallIds.every((id) => wallIds.has(id))) continue;
     for (const l of level.labels) {
-      if (pointInPoly(l.p, room.poly)) out.set(`l:${l.id}`, { key: `l:${l.id}`, get: () => l.p, set: (p) => (l.p = p) });
+      if (pointInPoly(l.p, room.poly))
+        out.set(`l:${l.id}`, { key: `l:${l.id}`, get: () => l.p, set: (p) => (l.p = p) });
     }
   }
   return [...out.values()];
@@ -99,15 +105,32 @@ function center(store: Store, sel: SelItem[]): Pt | null {
 export function mirror(store: Store, sel: SelItem[], axis: 'x' | 'y'): void {
   const c = center(store, sel);
   if (!c) return;
-  if (axis === 'x') transform(store, sel, (p) => ({ x: 2 * c.x - p.x, y: p.y }), (r) => -r);
-  else transform(store, sel, (p) => ({ x: p.x, y: 2 * c.y - p.y }), (r) => 180 - r);
+  if (axis === 'x')
+    transform(
+      store,
+      sel,
+      (p) => ({ x: 2 * c.x - p.x, y: p.y }),
+      (r) => -r,
+    );
+  else
+    transform(
+      store,
+      sel,
+      (p) => ({ x: p.x, y: 2 * c.y - p.y }),
+      (r) => 180 - r,
+    );
 }
 
 /** Rotation de 90° (sens horaire à l'écran) autour du centre de la sélection. */
 export function rotate90(store: Store, sel: SelItem[]): void {
   const c = center(store, sel);
   if (!c) return;
-  transform(store, sel, (p) => ({ x: c.x - (p.y - c.y), y: c.y + (p.x - c.x) }), (r) => r + 90);
+  transform(
+    store,
+    sel,
+    (p) => ({ x: c.x - (p.y - c.y), y: c.y + (p.x - c.x) }),
+    (r) => r + 90,
+  );
 }
 
 export function removeSelection(store: Store, sel: SelItem[]): void {
