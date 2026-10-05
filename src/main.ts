@@ -1,4 +1,5 @@
 import { autoDimensions } from './autodims';
+import { DesktopFile, desktop } from './desktop';
 import { CATALOG, CATEGORIES, Shape, catalogEntry, symbol } from './catalog';
 import {
   ElevDrawing,
@@ -183,13 +184,63 @@ $('fit').addEventListener('click', () => {
   plan.fit();
   view3d.fit();
 });
-$('new').addEventListener('click', () => {
-  const empty = store.doc.levels.every((l) => !l.walls.length && !l.items.length);
-  if (empty || confirm('Effacer tout le projet ? (annulable avec Ctrl+Z)')) {
-    plan.select(null);
-    store.load({});
+// ---------- fichiers ----------
+// Dans l'application de bureau, le projet est un fichier sur le disque (titre, « • » si modifié) ;
+// dans le navigateur, « Enregistrer » télécharge le projet.
+const FILE_KEY = 'ywc-architect:file';
+const SAVED_KEY = 'ywc-architect:saved';
+let filePath: string | null = null;
+let savedJson = JSON.stringify(store.doc);
+if (desktop) {
+  try {
+    filePath = localStorage.getItem(FILE_KEY);
+    savedJson = localStorage.getItem(SAVED_KEY) ?? savedJson;
+  } catch {
+    /* stockage indisponible */
   }
-});
+}
+const isDirty = () => JSON.stringify(store.doc) !== savedJson;
+
+function updateTitle(): void {
+  if (!desktop) return;
+  const dirty = isDirty();
+  const name = filePath ? filePath.split(/[\\/]/).pop() : 'Sans titre';
+  document.title = `${dirty ? '• ' : ''}${name} — YWC Architect`;
+  desktop.setDirty(dirty);
+}
+if (desktop) store.subscribe(updateTitle);
+
+/** Le document affiché correspond au fichier `path` (null : nouveau projet pas encore enregistré). */
+function markSaved(path: string | null): void {
+  filePath = path;
+  savedJson = JSON.stringify(store.doc);
+  try {
+    if (path) localStorage.setItem(FILE_KEY, path);
+    else localStorage.removeItem(FILE_KEY);
+    localStorage.setItem(SAVED_KEY, savedJson);
+  } catch {
+    /* ignore */
+  }
+  updateTitle();
+}
+
+function loadProject(text: string): boolean {
+  try {
+    const raw = JSON.parse(text);
+    if (!Array.isArray(raw.levels) && !Array.isArray(raw.walls)) throw new Error('format');
+    plan.select(null);
+    store.load(raw, raw.images ?? {});
+    if (raw.images) storeImages(raw.images);
+    plan.fit();
+    view3d.fit();
+    return true;
+  } catch {
+    alert('Fichier de projet invalide.');
+    return false;
+  }
+}
+
+const discardChanges = () => !isDirty() || confirm('Le projet en cours a des modifications non enregistrées. Continuer quand même ?');
 
 function download(name: string, href: string): void {
   const a = document.createElement('a');
@@ -197,30 +248,68 @@ function download(name: string, href: string): void {
   a.download = name;
   a.click();
 }
-$('save').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([store.serialize()], { type: 'application/json' }));
-  download('projet.json', url);
-  URL.revokeObjectURL(url);
+
+async function saveProject(saveAs = false): Promise<boolean> {
+  if (!desktop) {
+    const url = URL.createObjectURL(new Blob([store.serialize()], { type: 'application/json' }));
+    download('projet.json', url);
+    URL.revokeObjectURL(url);
+    return true;
+  }
+  try {
+    const p = await desktop.save(store.serialize(), filePath, saveAs, 'projet');
+    if (!p) return false;
+    markSaved(p);
+    return true;
+  } catch (e) {
+    alert(`Enregistrement impossible : ${(e as Error).message}`);
+    return false;
+  }
+}
+
+async function openProject(): Promise<void> {
+  if (!desktop) {
+    $<HTMLInputElement>('file').click();
+    return;
+  }
+  if (!discardChanges()) return;
+  openDesktopFile(await desktop.open());
+}
+
+function openDesktopFile(f: DesktopFile | null): void {
+  if (f && loadProject(f.text)) markSaved(f.path);
+}
+
+$('new').addEventListener('click', () => {
+  const empty = store.doc.levels.every((l) => !l.walls.length && !l.items.length);
+  if (desktop ? discardChanges() : empty || confirm('Effacer tout le projet ? (annulable avec Ctrl+Z)')) {
+    plan.select(null);
+    store.load({});
+    if (desktop) markSaved(null);
+  }
 });
+$('save').addEventListener('click', () => saveProject());
 $('png').addEventListener('click', () => download('plan.png', plan.png()));
-$('open').addEventListener('click', () => $<HTMLInputElement>('file').click());
+$('open').addEventListener('click', () => openProject());
 $<HTMLInputElement>('file').addEventListener('change', async (e) => {
   const input = e.target as HTMLInputElement;
   const f = input.files?.[0];
-  if (!f) return;
-  try {
-    const raw = JSON.parse(await f.text());
-    if (!Array.isArray(raw.levels) && !Array.isArray(raw.walls)) throw new Error('format');
-    plan.select(null);
-    store.load(raw, raw.images ?? {});
-    if (raw.images) storeImages(raw.images);
-    plan.fit();
-    view3d.fit();
-  } catch {
-    alert('Fichier de projet invalide.');
-  }
+  if (f) loadProject(await f.text());
   input.value = '';
 });
+
+if (desktop) {
+  desktop.onMenu((cmd) => {
+    if (cmd === 'new') $('new').click();
+    else if (cmd === 'open') openProject();
+    else if (cmd === 'save') saveProject();
+    else if (cmd === 'saveAs') saveProject(true);
+    else if (cmd === 'pdf') $('pdf').click();
+    else if (cmd === 'png') $('png').click();
+    else if (cmd === 'save-and-close') saveProject().then((ok) => ok && desktop!.close());
+  });
+  desktop.onOpenFile((f) => discardChanges() && openDesktopFile(f));
+}
 
 // ---------- vue 3D ----------
 view3d.onMode = (m) => {
@@ -405,6 +494,8 @@ window.addEventListener('keydown', (e) => {
     } else if (k === 'v') doPaste();
     else if (k === 'd') doDuplicate();
     else if (k === 'a') plan.selectAll();
+    else if (k === 's' && !desktop) saveProject();
+    else if (k === 'o' && !desktop) openProject();
     else return;
     e.preventDefault();
     return;
@@ -1420,3 +1511,5 @@ plan.onSelect = () => {
 plan.setTool('select');
 setView('split');
 refresh();
+updateTitle();
+desktop?.ready();

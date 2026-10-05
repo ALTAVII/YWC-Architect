@@ -6,15 +6,68 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:dev": "node electron/dev.mjs",
+    "desktop": "npm run build && electron . --no-sandbox",
+    "desktop:dist": "npm run build && electron-builder --linux deb AppImage"
   },
   "devDependencies": {
     "@types/three": "^0.160.0",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
+    "jspdf": "^4.2.1",
+    "three": "^0.160.0",
     "typescript": "^5.4.0",
     "vite": "^5.4.0"
   },
-  "dependencies": {
-    "jspdf": "^4.2.1",
-    "three": "^0.160.0"
-  }
+  "description": "Plans 2D/3D pour préparer des travaux",
+  "author": "ALTAVII",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "fr.ywc.architect",
+    "productName": "YWC Architect",
+    "executableName": "ywc-architect",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "electron/main.cjs",
+      "electron/preload.cjs",
+      "electron/icon.png",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "ywc",
+        "name": "Projet YWC Architect",
+        "mimeType": "application/x-ywc-architect"
+      }
+    ],
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "category": "Graphics",
+      "maintainer": "ALTAVII",
+      "synopsis": "Plans 2D/3D pour travaux",
+      "syncDesktopName": true
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.graphics-design"
+    },
+    "artifactName": "${name}-${version}.${ext}"
+  },
+  "homepage": "https://ywc-architect.local",
+  "desktopName": "ywc-architect.desktop"
 }
