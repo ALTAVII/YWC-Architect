@@ -143,7 +143,7 @@ export function initElev(): void {
     const d = elevPane.drawing;
     if (d) download(`${slug(d.title)}.png`, elevPane.png());
   });
-  $('elev-pdf').addEventListener('click', () => {
+  $('elev-pdf').addEventListener('click', async () => {
     const e = elevCurrent;
     if (!e) return;
     const level = store.level;
@@ -165,7 +165,7 @@ export function initElev(): void {
       views = store.doc.sections.map((s) => sectionDrawing(store.doc, s, (l) => roomsFor(l, store.version)));
       title = 'Coupes';
     }
-    const err = exportPdf([], {
+    const err = await exportPdf([], {
       title,
       north: store.doc.settings.north,
       levelNames: false,

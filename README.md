@@ -39,7 +39,7 @@ Sous Ubuntu 24.04, le bac à sable de Chromium est refusé par AppArmor pour un 
 - `src/pdf.ts` : export PDF
 - `src/main.ts` : assemblage ; `src/ui/` : un module par panneau (`ctx` objets partagés, `persistence` sauvegarde auto, `files` projets, `props` propriétés, `photos`, `elev`, `pdf`, etc.). Chaque module expose une fonction `initXxx()` appelée par `main.ts`.
 - `electron/` : processus principal et pont `preload`
-- `tests/` : tests Vitest
+- `tests/` : tests Vitest (modèle, plan 2D simulé dans jsdom, élévations, PDF, cycle ouvrir/enregistrer)
 
 ## Qualité
 

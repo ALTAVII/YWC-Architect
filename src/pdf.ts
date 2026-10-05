@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import { autoDimensions } from './autodims';
 import { symbol } from './catalog';
 import { EShape, ElevDrawing, Fill, Pen } from './elevation';
@@ -171,13 +171,17 @@ function layout(b: ReturnType<typeof bounds>, format: 'a4' | 'a3') {
   return { landscape, pw, ph, w: pw - 2 * MARGIN, h: ph - 2 * MARGIN - TITLE_H - 4 };
 }
 
-/** Génère et télécharge le PDF. Retourne un message d'erreur, ou null si tout va bien. */
-export function exportPdf(pages: PdfPage[], opts: PdfOptions): string | null {
+/**
+ * Génère et télécharge le PDF. Retourne un message d'erreur, ou null si tout va bien.
+ * jsPDF (lourd) n'est chargé qu'à la première exportation.
+ */
+export async function exportPdf(pages: PdfPage[], opts: PdfOptions): Promise<string | null> {
+  const { jsPDF: JsPDF } = await import('jspdf');
   const out: { doc?: jsPDF } = {};
   const sheet = (landscape: boolean): jsPDF => {
     const orientation = landscape ? 'landscape' : 'portrait';
     if (!out.doc) {
-      out.doc = new jsPDF({ orientation, unit: 'mm', format: opts.format });
+      out.doc = new JsPDF({ orientation, unit: 'mm', format: opts.format });
       out.doc.setProperties({ title: opts.title });
     } else out.doc.addPage(opts.format, orientation);
     return out.doc;

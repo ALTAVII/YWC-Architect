@@ -140,7 +140,7 @@ export function initPdf(): void {
     try {
       const photos = pdfPhotos.checked ? await reportPhotos(pages.map((p) => p.level)) : undefined;
       const shots = pdfShots.checked ? await reportShots() : undefined;
-      const err = exportPdf(pages, {
+      const err = await exportPdf(pages, {
         title: $<HTMLInputElement>('pdf-title').value.trim(),
         scale: parseInt(pdfScale.value, 10),
         format: pdfFormat.value as 'a4' | 'a3',
