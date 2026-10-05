@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { catalogEntry } from './catalog';
 import { Item } from './model';
+import { modelFor } from './models3d';
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -37,6 +38,9 @@ const GLASS = { opacity: 0.25, rough: 0.05 };
  * `override` remplace tous les matériaux (phase « à démolir »).
  */
 export function buildItem(it: Item, override?: THREE.Material): THREE.Group {
+  // vrai modèle quand il existe et qu'il est chargé ; sinon le modèle dessiné ci-dessous
+  const model = modelFor(it, override);
+  if (model) return model;
   const g = new THREE.Group();
   const { w, d, h } = it;
   const color = it.color ?? catalogEntry(it.type).color;

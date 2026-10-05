@@ -41,6 +41,14 @@ Sous Ubuntu 24.04, le bac à sable de Chromium est refusé par AppArmor pour un 
 - `electron/` : processus principal et pont `preload`
 - `tests/` : tests Vitest (modèle, plan 2D simulé dans jsdom, élévations, PDF, cycle ouvrir/enregistrer)
 
+## Modèles 3D
+
+Une partie du catalogue utilise de vrais modèles 3D (glTF) du « Furniture Kit » de [Kenney](https://kenney.nl), licence CC0 (`src/assets/models/`, licence incluse). Les autres pièces gardent le modèle dessiné par le code (`src/furniture3d.ts`), qui sert aussi de repli pendant le chargement d'un modèle.
+
+- `src/models3d.ts` : table type du catalogue → fichier `.glb`, chargement à la demande, mise à l'échelle sur les dimensions de la pièce.
+- Pour ajouter un modèle : déposer le `.glb` dans `src/assets/models/`, l'associer à un type dans `MODEL_OF`. Les tests vérifient que chaque fichier est utilisé et que chaque modèle remplit exactement ses dimensions.
+- Les modèles sont intégrés au build en data URL (`assetsInlineLimit`) pour fonctionner aussi depuis `file://` (Electron).
+
 ## Qualité
 
 `npm run check` lance les types, ESLint et les tests ; `npm run format` applique Prettier.

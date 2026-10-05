@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { buildItem, mat } from './furniture3d';
+import { onModelsReady } from './models3d';
 import { DEFAULT_WALL, FloorMaterial, floorById } from './materials';
 import {
   Item,
@@ -101,6 +102,16 @@ export class View3D {
 
     new ResizeObserver(() => this.resize()).observe(host);
     store.subscribe(() => this.rebuild());
+    // un modèle vient d'arriver : on redessine une seule fois par image, même s'il en arrive plusieurs
+    let queued = false;
+    onModelsReady(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        this.rebuild();
+      });
+    });
     this.rebuild();
 
     const loop = () => {
@@ -295,7 +306,8 @@ export class View3D {
 
   private rebuild(): void {
     this.content.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      // les géométries des modèles chargés sont partagées entre les copies : on les garde
+      if (o instanceof THREE.Mesh && !o.geometry.userData.shared) o.geometry.dispose();
     });
     this.content.clear();
     const levels = sortedLevels(this.store.doc);

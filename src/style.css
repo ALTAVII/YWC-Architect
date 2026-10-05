@@ -938,3 +938,6 @@ dialog kbd {
 .libcat[open] > summary {
   color: var(--text);
 }
+.credits {
+  margin-top: 12px;
+}
