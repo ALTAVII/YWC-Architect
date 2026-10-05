@@ -1,3 +1,4 @@
+import { toast } from './toast';
 import { uid } from '../model';
 import { $, download, edit, plan, store, view3d } from './ctx';
 import { button, checkbox, field } from './widgets';
@@ -126,13 +127,13 @@ export function initPanel3d(): void {
 
   $('cam-png').addEventListener('click', () => {
     const c = view3d.capture(2400);
-    if (!c) return alert("La vue 3D n'est pas affichée.");
+    if (!c) return toast("La vue 3D n'est pas affichée.", 'error');
     download('vue-3d.png', c.toDataURL('image/png'));
   });
 
   $('cam-save').addEventListener('click', () => {
     const c = view3d.capture(SHOT_PX);
-    if (!c) return alert("La vue 3D n'est pas affichée.");
+    if (!c) return toast("La vue 3D n'est pas affichée.", 'error');
     const id = addImage(c.toDataURL('image/jpeg', 0.9));
     const st = store.doc.settings;
     const { pos, target } = view3d.pose();

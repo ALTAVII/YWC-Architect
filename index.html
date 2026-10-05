@@ -13,27 +13,54 @@
   </head>
   <body>
     <header id="toolbar">
-      <strong class="brand"><img src="/src/brand.png" alt="" width="24" height="24" />YWC Architect</strong>
-      <div class="group" id="tools">
-        <button data-tool="select" title="Sélection (V)">Sélection</button>
-        <button data-tool="wall" title="Mur (W)">Mur</button>
-        <button data-tool="door" title="Porte (D)">Porte</button>
-        <button data-tool="window" title="Fenêtre (F)">Fenêtre</button>
-        <button data-tool="dimension" title="Cote (C)">Cote</button>
-        <button data-tool="section" title="Ligne de coupe (S) : 2 clics, puis un clic du côté à regarder">Coupe</button>
-        <button data-tool="photo" title="Photo de l'existant (P) : cliquez où la photo a été prise">Photo</button>
-        <button data-tool="erase" title="Gomme (E)">Gomme</button>
+      <div class="brand">
+        <img src="/src/brand.png" alt="" width="24" height="24" />
+        <strong>YWC Architect</strong>
+        <span id="save-state" class="pill" hidden></span>
       </div>
+      <div class="group" id="tools" role="toolbar" aria-label="Outils de dessin">
+        <button data-tool="select" title="Sélection (V)" aria-label="Sélection">
+          <i data-icon="select"></i><span class="lbl">Sélection</span><kbd>V</kbd>
+        </button>
+        <button data-tool="wall" title="Mur (W)" aria-label="Mur">
+          <i data-icon="wall"></i><span class="lbl">Mur</span><kbd>W</kbd>
+        </button>
+        <button data-tool="door" title="Porte (D)" aria-label="Porte">
+          <i data-icon="door"></i><span class="lbl">Porte</span><kbd>D</kbd>
+        </button>
+        <button data-tool="window" title="Fenêtre (F)" aria-label="Fenêtre">
+          <i data-icon="window"></i><span class="lbl">Fenêtre</span><kbd>F</kbd>
+        </button>
+        <button data-tool="dimension" title="Cote (C)" aria-label="Cote">
+          <i data-icon="dimension"></i><span class="lbl">Cote</span><kbd>C</kbd>
+        </button>
+        <button
+          data-tool="section"
+          title="Ligne de coupe (S) : 2 clics, puis un clic du côté à regarder"
+          aria-label="Coupe"
+        >
+          <i data-icon="section"></i><span class="lbl">Coupe</span><kbd>S</kbd>
+        </button>
+        <button data-tool="photo" title="Photo de l'existant (P) : cliquez où la photo a été prise" aria-label="Photo">
+          <i data-icon="photo"></i><span class="lbl">Photo</span><kbd>P</kbd>
+        </button>
+        <button data-tool="erase" title="Gomme (E)" aria-label="Gomme">
+          <i data-icon="erase"></i><span class="lbl">Gomme</span><kbd>E</kbd>
+        </button>
+      </div>
+      <span class="sep"></span>
       <div class="group">
-        <button id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
-        <button id="redo" title="Rétablir (Ctrl+Y)">Rétablir</button>
+        <button id="undo" title="Annuler (Ctrl+Z)" aria-label="Annuler"><i data-icon="undo"></i></button>
+        <button id="redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"><i data-icon="redo"></i></button>
       </div>
-      <div class="group" id="views">
+      <span class="sep"></span>
+      <div class="group seg" id="views" role="group" aria-label="Affichage">
         <button data-view="2d">2D</button>
         <button data-view="split">2D + 3D</button>
         <button data-view="3d">3D</button>
         <button data-view="elev" title="Plan + coupes, façades et élévations des murs">2D + Coupes</button>
       </div>
+      <span class="sep"></span>
       <div class="group">
         <label class="inline" title="Pas de la grille et du magnétisme">
           Grille
@@ -51,8 +78,9 @@
           id="magnet"
           class="active"
           title="Magnétisme : grille, extrémités, guides (maintenir Alt pour le désactiver)"
+          aria-label="Magnétisme"
         >
-          Magnétisme
+          <i data-icon="magnet"></i><span class="lbl">Aimant</span>
         </button>
         <label class="inline" title="Cotation automatique, recalculée à chaque modification du plan">
           Cotes
@@ -63,14 +91,25 @@
             <option value="all">Intérieures + extérieures</option>
           </select>
         </label>
+        <button id="fit" title="Recentrer la vue" aria-label="Recentrer"><i data-icon="fit"></i></button>
       </div>
-      <div class="group">
-        <button id="fit" title="Recentrer">Recentrer</button>
-        <button id="new">Nouveau</button>
-        <button id="save" title="Enregistrer (Ctrl+S)">Enregistrer</button>
-        <button id="open" title="Ouvrir (Ctrl+O)">Ouvrir</button>
-        <button id="pdf">Export PDF</button>
-        <button id="png">Export PNG</button>
+      <div class="group end">
+        <button id="new" title="Nouveau projet" aria-label="Nouveau">
+          <i data-icon="new"></i><span class="lbl">Nouveau</span>
+        </button>
+        <button id="open" title="Ouvrir (Ctrl+O)" aria-label="Ouvrir">
+          <i data-icon="open"></i><span class="lbl">Ouvrir</span>
+        </button>
+        <button id="save" title="Enregistrer (Ctrl+S)" aria-label="Enregistrer">
+          <i data-icon="save"></i><span class="lbl">Enregistrer</span>
+        </button>
+        <button id="pdf" title="Exporter en PDF" aria-label="Export PDF">
+          <i data-icon="pdf"></i><span class="lbl">PDF</span>
+        </button>
+        <button id="png" title="Exporter le plan en image" aria-label="Export PNG">
+          <i data-icon="image"></i><span class="lbl">PNG</span>
+        </button>
+        <button id="help" title="Raccourcis et aide (?)" aria-label="Aide"><i data-icon="help"></i></button>
         <input id="file" type="file" accept=".ywc,.json,application/json" hidden />
       </div>
     </header>
@@ -78,6 +117,22 @@
       <section id="pane2d">
         <canvas id="plan"></canvas>
         <div id="level-badge"></div>
+        <div id="welcome" hidden>
+          <h2>Commencez votre plan</h2>
+          <p class="muted">Dessinez l'existant, marquez ce qui est à démolir ou à construire, puis exportez en PDF.</p>
+          <div class="cards">
+            <button id="w-wall">
+              <i data-icon="wall"></i><b>Tracer un mur</b
+              ><span>Clic pour poser les points, Entrée pour une longueur exacte</span>
+            </button>
+            <button id="w-bg">
+              <i data-icon="image"></i><b>Importer un plan</b><span>Photo ou scan à calibrer pour le recalquer</span>
+            </button>
+            <button id="w-open">
+              <i data-icon="open"></i><b>Ouvrir un projet</b><span>Fichier .ywc ou .json</span>
+            </button>
+          </div>
+        </div>
         <div id="hint"></div>
       </section>
       <section id="pane3d">
@@ -216,6 +271,78 @@
           <button value="cancel" formnovalidate>Annuler</button>
           <button id="pdf-go" value="ok" class="active">Exporter</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="helpdlg" class="help-dlg">
+      <form method="dialog">
+        <h3>Raccourcis et gestes</h3>
+        <div class="help-grid">
+          <section>
+            <h4>Outils</h4>
+            <dl>
+              <dt><kbd>V</kbd></dt>
+              <dd>Sélection</dd>
+              <dt><kbd>W</kbd></dt>
+              <dd>Mur (taper une longueur puis Entrée)</dd>
+              <dt><kbd>D</kbd> <kbd>F</kbd></dt>
+              <dd>Porte, fenêtre</dd>
+              <dt><kbd>C</kbd></dt>
+              <dd>Cote</dd>
+              <dt><kbd>S</kbd></dt>
+              <dd>Ligne de coupe</dd>
+              <dt><kbd>P</kbd></dt>
+              <dd>Photo de l'existant</dd>
+              <dt><kbd>E</kbd></dt>
+              <dd>Gomme</dd>
+            </dl>
+          </section>
+          <section>
+            <h4>Édition</h4>
+            <dl>
+              <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></dt>
+              <dd>Annuler / rétablir</dd>
+              <dt><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></dt>
+              <dd>Copier, couper, coller</dd>
+              <dt><kbd>Ctrl</kbd>+<kbd>D</kbd></dt>
+              <dd>Dupliquer</dd>
+              <dt><kbd>Ctrl</kbd>+<kbd>A</kbd></dt>
+              <dd>Tout sélectionner</dd>
+              <dt><kbd>R</kbd></dt>
+              <dd>Pivoter de 90°</dd>
+              <dt><kbd>Suppr</kbd></dt>
+              <dd>Supprimer la sélection</dd>
+              <dt>Flèches</dt>
+              <dd>Décaler la sélection</dd>
+            </dl>
+          </section>
+          <section>
+            <h4>Souris</h4>
+            <dl>
+              <dt>Maj + clic</dt>
+              <dd>Ajouter à la sélection / angle droit</dd>
+              <dt>Alt</dt>
+              <dd>Désactiver le magnétisme</dd>
+              <dt>Molette</dt>
+              <dd>Zoom</dd>
+              <dt>Clic droit + glisser</dt>
+              <dd>Déplacer la vue</dd>
+              <dt>Double-clic</dt>
+              <dd>Terminer une chaîne de murs</dd>
+            </dl>
+          </section>
+          <section>
+            <h4>Fichier</h4>
+            <dl>
+              <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt>
+              <dd>Enregistrer</dd>
+              <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt>
+              <dd>Ouvrir</dd>
+              <dt><kbd>?</kbd></dt>
+              <dd>Cette aide</dd>
+            </dl>
+          </section>
+        </div>
+        <div class="actions"><button class="active" value="close">Fermer</button></div>
       </form>
     </dialog>
     <dialog id="photodlg" class="photo-dlg">

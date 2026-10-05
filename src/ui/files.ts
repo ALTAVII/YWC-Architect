@@ -2,6 +2,7 @@ import { DesktopFile, desktop } from '../desktop';
 import { FormatError } from '../model';
 import { $, download, plan, store, view3d } from './ctx';
 import { cleanImages, storeImages } from './persistence';
+import { toast } from './toast';
 
 // Dans l'application de bureau, le projet est un fichier sur le disque (titre, « • » si modifié) ;
 // dans le navigateur, « Enregistrer » télécharge le projet.
@@ -20,9 +21,14 @@ export const isDirty = (): boolean => {
   return dirtyValue;
 };
 
+const pill = $('save-state');
+
 export function updateTitle(): void {
   if (!desktop) return;
   const dirty = isDirty();
+  pill.hidden = false;
+  pill.textContent = dirty ? 'Non enregistré' : 'Enregistré';
+  pill.classList.toggle('dirty', dirty);
   const name = filePath ? filePath.split(/[\\/]/).pop() : 'Sans titre';
   document.title = `${dirty ? '• ' : ''}${name} — YWC Architect`;
   desktop.setDirty(dirty);
@@ -55,7 +61,7 @@ function loadProject(text: string): boolean {
     view3d.fit();
     return true;
   } catch (e) {
-    alert(e instanceof FormatError ? e.message : 'Fichier de projet invalide.');
+    toast(e instanceof FormatError ? e.message : 'Fichier de projet invalide.', 'error');
     return false;
   }
 }
@@ -68,15 +74,17 @@ export async function saveProject(saveAs = false): Promise<boolean> {
     const url = URL.createObjectURL(new Blob([store.serialize()], { type: 'application/json' }));
     download('projet.json', url);
     URL.revokeObjectURL(url);
+    toast('Projet téléchargé (projet.json)', 'success');
     return true;
   }
   try {
     const p = await desktop.save(store.serialize(), filePath, saveAs, 'projet');
     if (!p) return false;
     markSaved(p);
+    toast('Projet enregistré', 'success');
     return true;
   } catch (e) {
-    alert(`Enregistrement impossible : ${(e as Error).message}`);
+    toast(`Enregistrement impossible : ${(e as Error).message}`, 'error');
     return false;
   }
 }
@@ -97,6 +105,11 @@ function openDesktopFile(f: DesktopFile | null): void {
 /** Branche les boutons et menus de fichier ; à appeler après la restauration du plan. */
 export function initFiles(): void {
   savedJson = JSON.stringify(store.doc);
+  if (!desktop) {
+    pill.hidden = false;
+    pill.textContent = 'Sauvegarde auto';
+    pill.title = 'Le plan est conservé dans ce navigateur ; « Enregistrer » télécharge un fichier .json';
+  }
   if (desktop) {
     try {
       filePath = localStorage.getItem(FILE_KEY);

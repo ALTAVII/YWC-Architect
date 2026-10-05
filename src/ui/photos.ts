@@ -1,3 +1,4 @@
+import { toast } from './toast';
 import { Photo, Pt, photoNumbers } from '../model';
 import { PhotoFile, loadImage, readPhoto } from '../photos';
 import { roomAt, roomsOf } from '../rooms';
@@ -150,7 +151,10 @@ export function initPhotos(refresh: () => void): void {
       }
     }
     if (!read.length) {
-      alert('Ces fichiers ne sont pas des images lisibles par le navigateur (formats acceptés : JPEG, PNG, WebP…).');
+      toast(
+        'Ces fichiers ne sont pas des images lisibles par le navigateur (formats acceptés : JPEG, PNG, WebP…).',
+        'error',
+      );
       return;
     }
     if (mode.kind === 'replace') {

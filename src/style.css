@@ -101,7 +101,7 @@ label.inline {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr var(--side);
+  grid-template-columns: minmax(0, var(--c1, 1fr)) minmax(0, var(--c2, 1fr)) var(--side);
 }
 #main.v2d {
   grid-template-columns: 1fr 0 var(--side);
@@ -626,4 +626,280 @@ dialog .row select {
   line-height: 1;
   cursor: pointer;
   color: inherit;
+}
+
+/* ---------- barre d'outils ---------- */
+#toolbar {
+  gap: 8px 10px;
+}
+#toolbar .group {
+  gap: 3px;
+}
+#toolbar .group.end {
+  margin-left: auto;
+}
+#toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.icon {
+  display: inline-flex;
+}
+.icon svg {
+  display: block;
+}
+.sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 2px;
+  background: var(--border);
+}
+#toolbar kbd {
+  font:
+    600 10px/1 ui-monospace,
+    monospace;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.45;
+}
+#toolbar button.active kbd {
+  opacity: 0.8;
+}
+.seg {
+  gap: 0 !important;
+}
+.seg button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.seg button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+.seg button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.seg button.active {
+  position: relative;
+  z-index: 1;
+}
+.pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.pill.dirty {
+  color: #b8700a;
+  border-color: #f0b36b;
+  background: rgba(240, 179, 107, 0.15);
+}
+/* sur écran moyen : seulement les icônes et la touche reste dans l'infobulle */
+@media (max-width: 1560px) {
+  #toolbar kbd {
+    display: none;
+  }
+}
+@media (max-width: 1360px) {
+  #toolbar .lbl {
+    display: none;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- notifications ---------- */
+#toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 2000;
+  pointer-events: none;
+}
+.toast {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #20242d;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  border-left: 4px solid var(--accent);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: toast-in 0.18s ease-out;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.toast.success {
+  border-left-color: #2fa36b;
+}
+.toast.error {
+  border-left-color: #d9473f;
+}
+.toast.out {
+  opacity: 0;
+  transform: translateY(6px);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ---------- écran d'accueil ---------- */
+#welcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+#welcome[hidden] {
+  display: none;
+}
+#welcome h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #1d2330;
+}
+#welcome .muted {
+  max-width: 460px;
+  color: #6b7280;
+}
+#welcome .cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+#welcome .cards button {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 150px;
+  padding: 14px 10px;
+  text-align: center;
+  background: #fff;
+  color: #1d2330;
+  border-color: #d9dde3;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+#welcome .cards button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px rgba(47, 123, 255, 0.18);
+}
+#welcome .cards .icon {
+  color: var(--accent);
+}
+#welcome .cards .icon svg {
+  width: 26px;
+  height: 26px;
+}
+#welcome .cards span:not(.icon) {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* ---------- séparateur 2D / 3D ---------- */
+.splitter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.splitter:hover,
+.splitter:active {
+  background: linear-gradient(90deg, var(--accent), transparent);
+  opacity: 0.5;
+}
+#main.v2d .splitter,
+#main.v3d .splitter {
+  display: none;
+}
+@media (max-width: 800px) {
+  .splitter {
+    display: none;
+  }
+}
+
+/* ---------- aide ---------- */
+dialog.help-dlg {
+  width: min(760px, 94vw);
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 28px;
+}
+@media (max-width: 640px) {
+  .help-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.help-grid h4 {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.help-grid dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.help-grid dt {
+  white-space: nowrap;
+}
+.help-grid dd {
+  margin: 0;
+  color: var(--muted);
+}
+.help-grid kbd,
+dialog kbd {
+  font:
+    600 11px/1 ui-monospace,
+    monospace;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
 }

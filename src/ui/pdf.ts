@@ -1,3 +1,4 @@
+import { toast } from './toast';
 import { ElevDrawing, facadeDrawing, furnishedSides, sectionDrawing, wallElevation } from '../elevation';
 import { Level, photoNumbers, sortedLevels } from '../model';
 import { PdfDims, PdfPhoto, SCALES, ViewGroup, autoScale, exportPdf } from '../pdf';
@@ -90,7 +91,7 @@ export function initPdf(): void {
   pdfPhotos.addEventListener('change', fillScales);
 
   $('pdf').addEventListener('click', () => {
-    if (!store.level.walls.length && !store.level.items.length) return alert('Le niveau courant est vide.');
+    if (!store.level.walls.length && !store.level.items.length) return toast('Le niveau courant est vide.', 'error');
     $('pdf-levels-row').hidden = store.doc.levels.length < 2;
     if (store.doc.levels.length < 2) pdfLevels.value = 'current';
     pdfError.hidden = true;

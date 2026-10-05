@@ -1,3 +1,4 @@
+import { toast } from './toast';
 import {
   ElevDrawing,
   ElevEntry,
@@ -173,6 +174,6 @@ export function initElev(): void {
       dims: 'walls',
       views: [{ title, drawings: views }],
     });
-    if (err) alert(err);
+    if (err) toast(err, 'error');
   });
 }

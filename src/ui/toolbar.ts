@@ -23,13 +23,18 @@ const hints: Record<Tool, string> = {
   bgmove: "Glissez pour déplacer l'image de fond · Échap : terminer",
 };
 
+/** état d'un bouton à bascule : classe visuelle + aria-pressed pour les lecteurs d'écran */
+export function setPressed(b: HTMLElement, on: boolean): void {
+  b.classList.toggle('active', on);
+  b.setAttribute('aria-pressed', String(on));
+}
+
 const autoSel = $<HTMLSelectElement>('autodims');
 
 export function initToolbar(): void {
+  setPressed($('magnet'), plan.magnet);
   plan.onTool = (t) => {
-    document
-      .querySelectorAll<HTMLButtonElement>('#tools button')
-      .forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
+    document.querySelectorAll<HTMLButtonElement>('#tools button').forEach((b) => setPressed(b, b.dataset.tool === t));
     $('hint').textContent = t === 'item' ? `${catalogEntry(plan.itemType).label} — ${hints.item}` : hints[t];
     renderLibrary();
   };
@@ -43,7 +48,7 @@ export function initToolbar(): void {
   });
   $('magnet').addEventListener('click', () => {
     plan.magnet = !plan.magnet;
-    $('magnet').classList.toggle('active', plan.magnet);
+    setPressed($('magnet'), plan.magnet);
   });
   autoSel.addEventListener('change', () => {
     store.doc.settings.autoDims = autoSel.value as AutoDims;

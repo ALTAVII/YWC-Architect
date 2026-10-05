@@ -14,9 +14,10 @@ export function onViewChange(fn: () => void): void {
 export function setView(v: string): void {
   view = v;
   $('main').className = v === 'split' ? 'split' : `v${v}`;
-  document
-    .querySelectorAll<HTMLButtonElement>('#views button')
-    .forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === v);
+    b.setAttribute('aria-pressed', String(b.dataset.view === v));
+  });
   listeners.forEach((fn) => fn());
 }
 
