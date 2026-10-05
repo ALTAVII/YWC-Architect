@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YWC Architect</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header id="toolbar">
+      <strong class="brand">YWC Architect</strong>
+      <div class="group" id="tools">
+        <button data-tool="select" title="Sélection (V)">Sélection</button>
+        <button data-tool="wall" title="Mur (W)">Mur</button>
+        <button data-tool="door" title="Porte (D)">Porte</button>
+        <button data-tool="window" title="Fenêtre (F)">Fenêtre</button>
+        <button data-tool="dimension" title="Cote (C)">Cote</button>
+        <button data-tool="erase" title="Gomme (E)">Gomme</button>
+      </div>
+      <div class="group">
+        <button id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
+        <button id="redo" title="Rétablir (Ctrl+Y)">Rétablir</button>
+      </div>
+      <div class="group" id="views">
+        <button data-view="2d">2D</button>
+        <button data-view="split">2D + 3D</button>
+        <button data-view="3d">3D</button>
+      </div>
+      <div class="group">
+        <label class="inline" title="Pas de la grille et du magnétisme">
+          Grille
+          <select id="grid">
+            <option value="0">Auto</option>
+            <option value="0.01">1 cm</option>
+            <option value="0.05">5 cm</option>
+            <option value="0.1">10 cm</option>
+            <option value="0.25">25 cm</option>
+            <option value="0.5">50 cm</option>
+            <option value="1">1 m</option>
+          </select>
+        </label>
+        <button id="magnet" class="active" title="Magnétisme : grille, extrémités, guides (maintenir Alt pour le désactiver)">Magnétisme</button>
+      </div>
+      <div class="group">
+        <button id="fit" title="Recentrer">Recentrer</button>
+        <button id="new">Nouveau</button>
+        <button id="save">Enregistrer</button>
+        <button id="open">Ouvrir</button>
+        <button id="pdf">Export PDF</button>
+        <button id="png">Export PNG</button>
+        <input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+    <main id="main" class="split">
+      <section id="pane2d">
+        <canvas id="plan"></canvas>
+        <div id="level-badge"></div>
+        <div id="hint"></div>
+      </section>
+      <section id="pane3d">
+        <div class="overlay" id="cam">
+          <button data-cam="orbit" class="active">Perspective</button>
+          <button data-cam="top">Dessus</button>
+          <button data-cam="walk">Visite</button>
+        </div>
+        <div id="walk-hint" hidden>Cliquez dans la vue pour visiter · ZQSD / WASD / flèches · Maj : courir · Échap : libérer la souris</div>
+      </section>
+      <aside id="side">
+        <details open>
+          <summary>Niveaux</summary>
+          <div id="levels"></div>
+          <div class="btns">
+            <button id="level-add" title="Ajoute un niveau vide au-dessus">+ Niveau</button>
+            <button id="level-copy" title="Ajoute un niveau au-dessus en reprenant les murs et fenêtres du niveau courant">+ Copier les murs</button>
+          </div>
+          <div id="level-props"></div>
+        </details>
+        <details open>
+          <summary>Propriétés</summary>
+          <div id="props"><p class="muted">Rien de sélectionné.</p></div>
+        </details>
+        <details open>
+          <summary>Bibliothèque</summary>
+          <input id="lib-search" type="search" placeholder="Rechercher (lit, prise, WC…)" />
+          <div id="library"></div>
+        </details>
+        <details>
+          <summary>Plan de fond</summary>
+          <p class="muted small">Importez un plan scanné ou une photo, puis calibrez-le avec une distance connue pour le recalquer.</p>
+          <div class="btns">
+            <button id="bg-import">Importer une image</button>
+            <input id="bg-file" type="file" accept="image/*" hidden />
+          </div>
+          <div id="bg-props"></div>
+        </details>
+        <details>
+          <summary>Rendu 3D</summary>
+          <div id="render-props"></div>
+        </details>
+        <details open>
+          <summary>Métré</summary>
+          <div id="summary"></div>
+        </details>
+      </aside>
+    </main>
+    <dialog id="pdfdlg">
+      <form method="dialog" id="pdfform">
+        <h3>Export PDF</h3>
+        <label class="row"><span>Titre</span><input id="pdf-title" type="text" value="Plan" /></label>
+        <label class="row" id="pdf-levels-row">
+          <span>Niveaux</span>
+          <select id="pdf-levels"><option value="current">Niveau courant</option><option value="all">Tous (une page par niveau)</option></select>
+        </label>
+        <label class="row">
+          <span>Format</span>
+          <select id="pdf-format"><option value="a4">A4</option><option value="a3">A3</option></select>
+        </label>
+        <label class="row">
+          <span>Échelle</span>
+          <select id="pdf-scale"></select>
+        </label>
+        <label class="row"><span>Cotes des murs</span><input id="pdf-dims" type="checkbox" checked /></label>
+        <p id="pdf-error" class="error" hidden></p>
+        <div class="actions">
+          <button value="cancel" formnovalidate>Annuler</button>
+          <button id="pdf-go" value="ok" class="active">Exporter</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
