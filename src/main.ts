@@ -1,15 +1,36 @@
+import { autoDimensions } from './autodims';
 import { CATALOG, CATEGORIES, Shape, catalogEntry, symbol } from './catalog';
+import {
+  ElevDrawing,
+  ElevEntry,
+  ElevTarget,
+  buildDrawing,
+  elevationEntries,
+  facadeDrawing,
+  findEntry,
+  furnishedSides,
+  sectionDrawing,
+  sideOfItem,
+  wallElevation,
+} from './elevation';
+import { ElevPane } from './elevpane';
 import { FLOORS, PAINTS } from './materials';
 import {
+  AutoDims,
   Item,
+  Level,
   Opening,
+  Photo,
+  Pt,
   STATUS_LABELS,
+  Section,
   Status,
   Store,
   Wall,
   clampOpening,
   coincident,
   normalize,
+  photoNumbers,
   sortedLevels,
   statusOf,
   summary,
@@ -18,9 +39,10 @@ import {
   wallLength,
 } from './model';
 import { Clip, SelItem, copy, mirror, paste, removeSelection, rotate90 } from './ops';
-import { SCALES, autoScale, exportPdf } from './pdf';
+import { PdfDims, PdfPhoto, SCALES, ViewGroup, autoScale, exportPdf } from './pdf';
+import { PhotoFile, loadImage, loadImages, pruneImages, putImages, readPhoto } from './photos';
 import { Plan2D, Tool } from './plan2d';
-import { Room, roomsFor, roomsOf, styleRoom } from './rooms';
+import { Room, pointInPoly, roomsFor, roomsOf, styleRoom } from './rooms';
 import { View3D } from './view3d';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -34,23 +56,28 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmt = (n: number, d = 2) => n.toFixed(d);
 
 // ---------- restauration / sauvegarde auto ----------
+// Le plan est gardé dans le localStorage ; les images (plans de fond, photos) dans IndexedDB,
+// sinon (navigateur sans IndexedDB) dans le localStorage avec le plan, tant que la place suffit.
+let idb: 'pending' | 'ok' | 'off' = typeof indexedDB === 'undefined' ? 'off' : 'pending';
+let legacy: Record<string, string> = {};
 try {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     const raw = JSON.parse(saved);
     store.doc = normalize(raw);
-    store.images = raw.images ?? {};
+    legacy = raw.images ?? {};
+    store.images = { ...legacy };
     store.levelId = sortedLevels(store.doc)[0].id;
   }
 } catch {
   /* stockage indisponible */
 }
 let warnedStorage = false;
-store.subscribe(() => {
+function autosave(): void {
   try {
-    localStorage.setItem(STORAGE_KEY, store.serialize());
+    localStorage.setItem(STORAGE_KEY, idb === 'ok' ? JSON.stringify(store.doc) : store.serialize());
   } catch {
-    // quota dépassé (souvent à cause d'une image de fond) : on garde au moins le plan
+    // quota dépassé (images trop lourdes) : on garde au moins le plan
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store.doc));
     } catch {
@@ -58,10 +85,44 @@ store.subscribe(() => {
     }
     if (!warnedStorage) {
       warnedStorage = true;
-      console.warn("Sauvegarde automatique partielle : l'image de fond est trop lourde. Utilisez « Enregistrer ».");
+      console.warn('Sauvegarde automatique partielle : les images sont trop lourdes. Utilisez « Enregistrer ».');
     }
   }
-});
+}
+store.subscribe(autosave);
+
+/** images ajoutées pendant la session (à ne pas supprimer au nettoyage) */
+const freshImages = new Set<string>();
+function storeImages(images: Record<string, string>): void {
+  Object.keys(images).forEach((k) => freshImages.add(k));
+  if (idb === 'off') return;
+  putImages(images).catch(() => {
+    idb = 'off';
+    autosave();
+  });
+}
+/** Ajoute une image (plan de fond, photo) au projet ; retourne sa clé. */
+function addImage(dataUrl: string): string {
+  const id = uid();
+  store.images[id] = dataUrl;
+  storeImages({ [id]: dataUrl });
+  return id;
+}
+if (idb === 'pending') {
+  (async () => {
+    try {
+      if (Object.keys(legacy).length) await putImages(legacy);
+      const stored = await loadImages();
+      store.images = { ...stored, ...store.images };
+      await pruneImages(new Set([...store.imageIds(), ...freshImages]));
+      idb = 'ok';
+      store.emit();
+    } catch {
+      idb = 'off';
+      autosave();
+    }
+  })();
+}
 store.emit();
 plan.fit();
 view3d.fit();
@@ -74,6 +135,8 @@ const hints: Record<Tool, string> = {
   door: 'Cliquez sur un mur pour poser une porte',
   window: 'Cliquez sur un mur pour poser une fenêtre',
   dimension: 'Cote : clic sur 2 points (les faces des murs sont accrochées), puis clic pour placer la ligne de cote · Échap : annuler',
+  section: 'Coupe : cliquez les 2 extrémités du trait de coupe, puis un 3e clic du côté à regarder · Maj : angle droit · Échap : annuler',
+  photo: "Photo : cliquez à l'endroit où la photo a été prise, puis choisissez une ou plusieurs photos · Échap : terminer",
   item: "Clic : poser l'objet (les objets muraux se plaquent contre les murs) · R : tourner de 90° · Échap : terminer",
   erase: 'Cliquez sur un élément pour le supprimer',
   calibrate: "Calibrage : cliquez deux points dont vous connaissez la distance réelle sur l'image",
@@ -89,14 +152,16 @@ document.querySelectorAll<HTMLButtonElement>('#tools button').forEach((b) =>
   b.addEventListener('click', () => plan.setTool(b.dataset.tool as Tool)),
 );
 
+let view = 'split';
 function setView(v: string): void {
+  view = v;
   $('main').className = v === 'split' ? 'split' : `v${v}`;
   document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  refreshElev();
 }
 document.querySelectorAll<HTMLButtonElement>('#views button').forEach((b) =>
   b.addEventListener('click', () => setView(b.dataset.view!)),
 );
-setView('split');
 
 $<HTMLSelectElement>('grid').addEventListener('change', (e) => {
   plan.gridStep = parseFloat((e.target as HTMLSelectElement).value);
@@ -105,6 +170,11 @@ $<HTMLSelectElement>('grid').addEventListener('change', (e) => {
 $('magnet').addEventListener('click', () => {
   plan.magnet = !plan.magnet;
   $('magnet').classList.toggle('active', plan.magnet);
+});
+const autoSel = $<HTMLSelectElement>('autodims');
+autoSel.addEventListener('change', () => {
+  store.doc.settings.autoDims = autoSel.value as AutoDims;
+  store.emit();
 });
 
 $('undo').addEventListener('click', () => store.undo());
@@ -143,6 +213,7 @@ $<HTMLInputElement>('file').addEventListener('change', async (e) => {
     if (!Array.isArray(raw.levels) && !Array.isArray(raw.walls)) throw new Error('format');
     plan.select(null);
     store.load(raw, raw.images ?? {});
+    if (raw.images) storeImages(raw.images);
     plan.fit();
     view3d.fit();
   } catch {
@@ -171,12 +242,15 @@ const pdfScale = $<HTMLSelectElement>('pdf-scale');
 const pdfFormat = $<HTMLSelectElement>('pdf-format');
 const pdfLevels = $<HTMLSelectElement>('pdf-levels');
 const pdfError = $('pdf-error');
+const pdfDims = $<HTMLSelectElement>('pdf-dims');
+const pdfPhotos = $<HTMLInputElement>('pdf-photos');
 
 const pdfPageLevels = () =>
   pdfLevels.value === 'all' ? sortedLevels(store.doc).filter((l) => l.walls.length || l.items.length) : [store.level];
+const pdfPages = () => pdfPageLevels().map((level) => ({ level, rooms: roomsFor(level, store.version) }));
 
 function fillScales(): void {
-  const auto = autoScale(pdfPageLevels(), pdfFormat.value as 'a4' | 'a3');
+  const auto = autoScale(pdfPages(), pdfFormat.value as 'a4' | 'a3', pdfDims.value as PdfDims, pdfPhotos.checked);
   const keep = pdfScale.value;
   pdfScale.replaceChildren(new Option(auto ? `Auto (1/${auto})` : 'Auto (trop grand)', '0'));
   for (const s of SCALES) pdfScale.add(new Option(`1/${s}`, String(s)));
@@ -184,34 +258,99 @@ function fillScales(): void {
 }
 pdfFormat.addEventListener('change', fillScales);
 pdfLevels.addEventListener('change', fillScales);
+pdfDims.addEventListener('change', fillScales);
+pdfPhotos.addEventListener('change', fillScales);
 
 $('pdf').addEventListener('click', () => {
   if (!store.level.walls.length && !store.level.items.length) return alert('Le niveau courant est vide.');
   $('pdf-levels-row').hidden = store.doc.levels.length < 2;
   if (store.doc.levels.length < 2) pdfLevels.value = 'current';
   pdfError.hidden = true;
+  const ad = store.doc.settings.autoDims;
+  pdfDims.value = ad === 'none' ? 'walls' : ad;
+  const hasPhotos = store.doc.levels.some((l) => l.photos.length);
+  pdfPhotos.disabled = !hasPhotos;
+  if (!hasPhotos) pdfPhotos.checked = false;
+  $<HTMLInputElement>('pdf-sections').disabled = !store.doc.levels.some((l) => l.walls.length);
   fillScales();
   pdfDlg.showModal();
 });
-$('pdf-go').addEventListener('click', (e) => {
+
+/** Photos des niveaux exportés, décodées pour connaître leurs proportions. */
+async function reportPhotos(levels: Level[]): Promise<PdfPhoto[]> {
+  const nums = photoNumbers(store.doc);
+  const out: PdfPhoto[] = [];
+  for (const level of levels) {
+    const rooms = roomsFor(level, store.version);
+    for (const ph of level.photos) {
+      const src = store.images[ph.imageId];
+      if (!src) continue;
+      try {
+        const img = await loadImage(src);
+        const r = roomAt(rooms, ph.p);
+        const room = r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : 'Hors pièce';
+        const place = store.doc.levels.length > 1 ? `${room} (${level.name})` : room;
+        out.push({ num: nums.get(ph.id) ?? 0, dataUrl: src, w: img.naturalWidth, h: img.naturalHeight, place, caption: ph.caption, date: ph.date });
+      } catch {
+        /* image illisible : ignorée */
+      }
+    }
+  }
+  return out.sort((a, b) => a.num - b.num);
+}
+
+$('pdf-go').addEventListener('click', async (e) => {
   e.preventDefault();
-  const levels = pdfPageLevels();
-  const err = exportPdf(
-    levels.map((level) => ({ level, rooms: roomsFor(level, store.version) })),
-    {
+  const go = $<HTMLButtonElement>('pdf-go');
+  const pages = pdfPages();
+  const multi = store.doc.levels.length > 1;
+  const title = $<HTMLInputElement>('pdf-title').value.trim() || 'Projet';
+  const views: ViewGroup[] = [];
+  if ($<HTMLInputElement>('pdf-elev').checked) {
+    // une série par niveau : chaque série a son échelle
+    for (const { level, rooms } of pages) {
+      const drawings: ElevDrawing[] = [];
+      rooms.forEach((r, ri) =>
+        furnishedSides(level, r).forEach((si) => {
+          const d = wallElevation(store.doc, level, rooms, ri, si);
+          if (d) drawings.push(d);
+        }),
+      );
+      views.push({ title: `${title} — élévations des pièces${multi ? ` (${level.name})` : ''}`, drawings });
+    }
+  }
+  if ($<HTMLInputElement>('pdf-sections').checked) {
+    const roomsOfL = (l: Level) => roomsFor(l, store.version);
+    const drawings = store.doc.sections.map((s) => sectionDrawing(store.doc, s, roomsOfL));
+    for (let i = 0; i < 4; i++) {
+      const d = facadeDrawing(store.doc, i, store.level.id, roomsOfL);
+      if (d) drawings.push(d);
+    }
+    views.push({ title: `${title} — coupes et façades`, drawings });
+  }
+  go.disabled = true;
+  try {
+    const photos = pdfPhotos.checked ? await reportPhotos(pages.map((p) => p.level)) : undefined;
+    const err = exportPdf(pages, {
       title: $<HTMLInputElement>('pdf-title').value.trim(),
       scale: parseInt(pdfScale.value, 10),
       format: pdfFormat.value as 'a4' | 'a3',
-      wallDims: $<HTMLInputElement>('pdf-dims').checked,
+      dims: pdfDims.value as PdfDims,
       north: store.doc.settings.north,
-      levelNames: store.doc.levels.length > 1,
-    },
-  );
-  if (err) {
-    pdfError.textContent = err;
-    pdfError.hidden = false;
-  } else {
-    pdfDlg.close();
+      levelNames: multi,
+      photoNumbers: photos?.length ? photoNumbers(store.doc) : undefined,
+      sections: store.doc.sections,
+      views,
+      photos,
+    });
+    if (err) {
+      pdfError.textContent = err;
+      pdfError.hidden = false;
+    } else {
+      pdfDlg.close();
+    }
+  } finally {
+    go.disabled = false;
   }
 });
 
@@ -252,7 +391,7 @@ function act(fn: (sel: SelItem[]) => void): void {
 
 // ---------- clavier ----------
 window.addEventListener('keydown', (e) => {
-  if (view3d.capturesKeys) return;
+  if (view3d.capturesKeys || document.querySelector('dialog[open]')) return;
   const el = e.target as HTMLElement;
   if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') return;
   plan.modifiers(e);
@@ -278,7 +417,7 @@ window.addEventListener('keydown', (e) => {
     act((s) => rotate90(store, s));
     return;
   }
-  const map: Record<string, Tool> = { v: 'select', w: 'wall', d: 'door', f: 'window', c: 'dimension', e: 'erase' };
+  const map: Record<string, Tool> = { v: 'select', w: 'wall', d: 'door', f: 'window', c: 'dimension', s: 'section', p: 'photo', e: 'erase' };
   const t = map[e.key.toLowerCase()];
   if (t) plan.setTool(t);
 });
@@ -374,6 +513,12 @@ function renderProps(): void {
   const selection = plan.selection;
   if (!selection.length) {
     props.innerHTML = '<p class="muted">Rien de sélectionné.</p>';
+    if (store.doc.settings.autoDims !== 'none') {
+      const info = document.createElement('p');
+      info.className = 'muted small';
+      info.textContent = 'Les cotes automatiques suivent les murs. Pour en déplacer ou supprimer une, convertissez-les en cotes manuelles.';
+      props.append(info, btns(button('Convertir en cotes manuelles', freezeAutoDims)));
+    }
     return;
   }
   if (selection.length > 1) return multiProps(selection);
@@ -387,6 +532,12 @@ function renderProps(): void {
   } else if (sel.kind === 'item') {
     const it = store.item(sel.id);
     if (it) itemProps(it);
+  } else if (sel.kind === 'section') {
+    const sec = store.section(sel.id);
+    if (sec) sectionProps(sec);
+  } else if (sel.kind === 'photo') {
+    const ph = store.photo(sel.id);
+    if (ph) photoProps(ph);
   } else if (sel.kind === 'dim') {
     const d = store.dimension(sel.id);
     if (d) {
@@ -414,6 +565,7 @@ function multiProps(selection: SelItem[]): void {
     walls.length && `${walls.length} mur${walls.length > 1 ? 's' : ''}`,
     items.length && `${items.length} objet${items.length > 1 ? 's' : ''}`,
     selection.filter((s) => s.kind === 'dim').length && `${selection.filter((s) => s.kind === 'dim').length} cote(s)`,
+    selection.filter((s) => s.kind === 'photo').length && `${selection.filter((s) => s.kind === 'photo').length} photo(s)`,
   ].filter(Boolean);
   info.textContent = `${selection.length} éléments : ${parts.join(', ')}`;
   props.append(info);
@@ -588,8 +740,397 @@ function roomProps(r: Room): void {
   const info = document.createElement('div');
   info.innerHTML =
     row('Surface au sol', `${fmt(r.area)} m²`) + row('Périmètre', `${fmt(r.perimeter)} m`) + row('Surface des murs', `${fmt(r.wallArea)} m²`);
-  props.append(paintLabel, sw, info);
+  const rooms = roomsOf(store);
+  const ri = rooms.findIndex((x) => x.id === r.id);
+  const mine = store.level.photos.filter((ph) => roomAt(rooms, ph.p) === r);
+  const ph = document.createElement('h4');
+  ph.textContent = mine.length ? `Photos (${mine.length})` : 'Photos';
+  props.append(
+    paintLabel,
+    sw,
+    info,
+    btns(
+      button('Élévations des murs', () => {
+        const e = elevationEntries(store.doc, store.level, rooms).find((x) => x.room === ri);
+        if (!e) return;
+        elevTarget = e.target;
+        setView('elev');
+      }),
+    ),
+    ph,
+  );
+  if (mine.length) props.append(photoGrid(mine));
+  props.append(
+    btns(
+      button('Ajouter des photos…', () => {
+        // repère placé sous le nom de la pièce
+        const p = { x: r.label.x, y: r.label.y + 0.6 };
+        pickPhotos({ kind: 'add', at: pointInPoly(p, r.inner) ? p : { ...r.label } });
+      }),
+    ),
+  );
 }
+
+function sectionProps(sec: Section): void {
+  const title = document.createElement('p');
+  title.innerHTML = `<strong>Coupe ${esc(sec.name)}-${esc(sec.name)}</strong>`;
+  const info = document.createElement('p');
+  info.className = 'muted small';
+  info.textContent = `Trait de ${fmt(Math.hypot(sec.b.x - sec.a.x, sec.b.y - sec.a.y))} m, commun à tous les niveaux ; on regarde dans le sens des flèches.`;
+  props.append(
+    title,
+    info,
+    field('Nom', sec.name, (v) => v.trim() && edit(() => (sec.name = v.trim().slice(0, 3).toUpperCase())), { text: true }),
+    btns(
+      button('Voir la coupe', () => showSection(sec.id)),
+      button('Inverser le sens', () => edit(() => ([sec.a, sec.b] = [sec.b, sec.a]))),
+      button('Supprimer', () => plan.deleteSelection(), 'red'),
+    ),
+  );
+}
+
+function photoProps(ph: Photo): void {
+  const nums = photoNumbers(store.doc);
+  const rooms = roomsOf(store);
+  const r = roomAt(rooms, ph.p);
+  const title = document.createElement('p');
+  title.innerHTML = `<strong>Photo ${nums.get(ph.id) ?? ''}</strong>${r ? ` — ${esc(r.name || `Pièce ${rooms.indexOf(r) + 1}`)}` : ''}`;
+  const img = document.createElement('img');
+  img.className = 'photo-preview';
+  img.alt = '';
+  img.title = 'Agrandir';
+  const t = thumbOf(ph.imageId);
+  if (t) img.src = t;
+  img.addEventListener('click', () => openPhoto(ph.id));
+  const capLabel = document.createElement('span');
+  capLabel.className = 'muted small';
+  capLabel.textContent = 'Légende (constat, défaut, travaux prévus…)';
+  const cap = document.createElement('textarea');
+  cap.value = ph.caption;
+  cap.addEventListener('change', () => edit(() => (ph.caption = cap.value.trim())));
+  props.append(
+    title,
+    img,
+    capLabel,
+    cap,
+    field('Date de prise de vue', ph.date ?? '', (v) => edit(() => (ph.date = v || undefined)), { date: true }),
+    field('Direction (°)', ph.dir ?? '', (v) => {
+      const n = parseFloat(v);
+      edit(() => (ph.dir = isFinite(n) ? ((n % 360) + 360) % 360 : undefined));
+    }, { step: 15 }),
+    btns(
+      button('Agrandir', () => openPhoto(ph.id)),
+      button('Remplacer…', () => pickPhotos({ kind: 'replace', id: ph.id }, false)),
+      button('Supprimer', () => plan.deleteSelection(), 'red'),
+    ),
+  );
+}
+
+/** Convertit les cotes automatiques du niveau en cotes manuelles (modifiables une à une). */
+function freezeAutoDims(): void {
+  const level = store.level;
+  const res = autoDimensions(level, roomsOf(store), store.doc.settings.autoDims);
+  edit(() => {
+    level.dimensions.push(...res.dims.map((d) => ({ ...d, id: uid(), a: { ...d.a }, b: { ...d.b } })));
+    store.doc.settings.autoDims = 'none';
+  });
+}
+
+/** Pièce contenant un point (la plus petite, pour les pièces imbriquées). */
+function roomAt(rooms: Room[], p: Pt): Room | undefined {
+  let best: Room | undefined;
+  for (const r of rooms) if (pointInPoly(p, r.poly) && (!best || r.area < best.area)) best = r;
+  return best;
+}
+
+// ---------- photos ----------
+const photoFile = $<HTMLInputElement>('photo-file');
+let photoMode: { kind: 'add'; at: Pt } | { kind: 'replace'; id: string } | null = null;
+
+function pickPhotos(mode: NonNullable<typeof photoMode>, multiple = true): void {
+  photoMode = mode;
+  photoFile.multiple = multiple;
+  photoFile.click();
+}
+plan.onPhoto = (p) => pickPhotos({ kind: 'add', at: p });
+$('photos-add').addEventListener('click', () => plan.setTool('photo'));
+
+photoFile.addEventListener('change', async () => {
+  const files = Array.from(photoFile.files ?? []);
+  photoFile.value = '';
+  const mode = photoMode;
+  photoMode = null;
+  if (!files.length || !mode) return;
+  const read: PhotoFile[] = [];
+  for (const f of files) {
+    try {
+      read.push(await readPhoto(f));
+    } catch {
+      /* fichier ignoré */
+    }
+  }
+  if (!read.length) {
+    alert("Ces fichiers ne sont pas des images lisibles par le navigateur (formats acceptés : JPEG, PNG, WebP…).");
+    return;
+  }
+  if (mode.kind === 'replace') {
+    const ph = store.photo(mode.id);
+    if (!ph) return;
+    edit(() => {
+      ph.imageId = addImage(read[0].dataUrl);
+      if (read[0].date) ph.date = read[0].date;
+    });
+    return;
+  }
+  store.checkpoint();
+  // plusieurs photos au même endroit : repères alignés
+  const ids = read.map((r, i) => store.addPhoto({ x: mode.at.x + i * 0.45, y: mode.at.y }, addImage(r.dataUrl), { date: r.date }).id);
+  store.emit();
+  plan.setTool('select');
+  plan.select({ kind: 'photo', id: ids[0] });
+  $<HTMLDetailsElement>('photos-panel').open = true;
+});
+
+/** Vignettes (480 px) calculées une fois par image : l'image entière est trop lourde à réafficher. */
+const thumbs3 = new Map<string, string>();
+const pendingThumbs = new Set<string>();
+function thumbOf(imageId: string): string | undefined {
+  const t = thumbs3.get(imageId);
+  if (t) return t;
+  const src = store.images[imageId];
+  if (!src || pendingThumbs.has(imageId)) return undefined;
+  pendingThumbs.add(imageId);
+  loadImage(src)
+    .then((img) => {
+      const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      thumbs3.set(imageId, c.toDataURL('image/jpeg', 0.8));
+      photosSig = '';
+      refresh();
+    })
+    .catch(() => {})
+    .finally(() => pendingThumbs.delete(imageId));
+  return undefined;
+}
+
+function photoGrid(list: Photo[]): HTMLElement {
+  const nums = photoNumbers(store.doc);
+  const grid = document.createElement('div');
+  grid.className = 'photos';
+  for (const ph of list) {
+    const b = document.createElement('button');
+    b.title = `${ph.caption || `Photo ${nums.get(ph.id)}`} — double-clic pour agrandir`;
+    const t = thumbOf(ph.imageId);
+    if (t) {
+      const img = document.createElement('img');
+      img.src = t;
+      img.alt = '';
+      b.append(img);
+    }
+    const n = document.createElement('span');
+    n.className = 'num';
+    n.textContent = String(nums.get(ph.id) ?? '');
+    b.append(n);
+    b.classList.toggle('active', plan.isSelected('photo', ph.id));
+    b.addEventListener('click', () => plan.select({ kind: 'photo', id: ph.id }));
+    b.addEventListener('dblclick', () => openPhoto(ph.id));
+    grid.append(b);
+  }
+  return grid;
+}
+
+let photosSig = '';
+function renderPhotos(): void {
+  const level = store.level;
+  const rooms = roomsOf(store);
+  const groups = new Map<string, Photo[]>();
+  for (const ph of level.photos) {
+    const r = roomAt(rooms, ph.p);
+    const name = r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : 'Hors pièce';
+    groups.set(name, [...(groups.get(name) ?? []), ph]);
+  }
+  const sig = JSON.stringify([[...groups].map(([n, l]) => [n, l.map((p) => p.id + p.caption + p.imageId)]), plan.selection, level.id, thumbs3.size, level.photos.filter((ph) => store.images[ph.imageId]).length]);
+  if (sig === photosSig) return;
+  photosSig = sig;
+  $('photos-count').textContent = level.photos.length ? `(${level.photos.length})` : '';
+  const box = $('photos');
+  box.replaceChildren();
+  for (const [name, list] of groups) {
+    const h = document.createElement('h4');
+    h.textContent = name;
+    box.append(h, photoGrid(list));
+  }
+}
+
+// visionneuse
+const photoDlg = $<HTMLDialogElement>('photodlg');
+let viewer: { ids: string[]; i: number } | null = null;
+function openPhoto(id: string): void {
+  const ids = store.level.photos.map((p) => p.id);
+  viewer = { ids, i: Math.max(0, ids.indexOf(id)) };
+  showPhoto();
+  if (!photoDlg.open) photoDlg.showModal();
+}
+function showPhoto(): void {
+  if (!viewer) return;
+  const ph = store.photo(viewer.ids[viewer.i]);
+  if (!ph) return;
+  const rooms = roomsOf(store);
+  const r = roomAt(rooms, ph.p);
+  const date = ph.date ? new Date(`${ph.date}T12:00:00`).toLocaleDateString('fr-FR') : '';
+  $<HTMLImageElement>('photo-img').src = store.images[ph.imageId] ?? '';
+  $('photo-title').textContent = [`Photo ${photoNumbers(store.doc).get(ph.id)}`, r ? r.name || `Pièce ${rooms.indexOf(r) + 1}` : '', date].filter(Boolean).join(' — ');
+  $('photo-caption').textContent = ph.caption;
+  $<HTMLButtonElement>('photo-prev').disabled = viewer.i <= 0;
+  $<HTMLButtonElement>('photo-next').disabled = viewer.i >= viewer.ids.length - 1;
+}
+const stepPhoto = (d: number) => {
+  if (!viewer) return;
+  viewer.i = Math.min(viewer.ids.length - 1, Math.max(0, viewer.i + d));
+  showPhoto();
+  plan.select({ kind: 'photo', id: viewer.ids[viewer.i] });
+};
+$('photo-prev').addEventListener('click', () => stepPhoto(-1));
+$('photo-next').addEventListener('click', () => stepPhoto(1));
+$('photo-close').addEventListener('click', () => photoDlg.close());
+photoDlg.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') stepPhoto(-1);
+  else if (e.key === 'ArrowRight') stepPhoto(1);
+});
+photoDlg.addEventListener('click', (e) => e.target === photoDlg && photoDlg.close());
+
+// ---------- coupes et élévations ----------
+const elevPane = new ElevPane($<HTMLCanvasElement>('elev'));
+const elevSel = $<HTMLSelectElement>('elev-target');
+let elevTarget: ElevTarget | null = null;
+let elevEntries: ElevEntry[] = [];
+let elevCurrent: ElevEntry | undefined;
+let elevSig = '';
+
+function refreshElev(): void {
+  if (view !== 'elev') {
+    if (plan.focus) {
+      plan.focus = null;
+      plan.invalidate();
+    }
+    return;
+  }
+  const level = store.level;
+  const rooms = roomsOf(store);
+  elevEntries = elevationEntries(store.doc, level, rooms);
+  elevCurrent = findEntry(elevEntries, elevTarget, rooms) ?? elevEntries[0];
+  elevTarget = elevCurrent?.target ?? null;
+  const sig = elevEntries.map((e) => `${e.key}|${e.label}|${e.group}`).join('/');
+  if (sig !== elevSig) {
+    elevSig = sig;
+    elevSel.replaceChildren();
+    let group: HTMLOptGroupElement | null = null;
+    let gkey = '';
+    for (const e of elevEntries) {
+      const k = e.room !== undefined ? `r${e.room}` : e.group;
+      if (!group || k !== gkey) {
+        group = document.createElement('optgroup');
+        group.label = e.group;
+        gkey = k;
+        elevSel.append(group);
+      }
+      group.append(new Option(e.label, e.key));
+    }
+  }
+  elevSel.value = elevCurrent?.key ?? '';
+  elevSel.disabled = !elevEntries.length;
+  const i = elevCurrent ? elevEntries.indexOf(elevCurrent) : -1;
+  $<HTMLButtonElement>('elev-prev').disabled = i <= 0;
+  $<HTMLButtonElement>('elev-next').disabled = i < 0 || i >= elevEntries.length - 1;
+  const d = elevCurrent ? buildDrawing(store.doc, elevCurrent, level, rooms, (l) => roomsFor(l, store.version)) : null;
+  elevPane.set(d);
+  $('elev-empty').hidden = !!d;
+  const pdf = $<HTMLButtonElement>('elev-pdf');
+  pdf.disabled = !d;
+  pdf.textContent = elevCurrent?.room !== undefined ? 'PDF de la pièce' : elevCurrent?.target.kind === 'facade' ? 'PDF des façades' : 'PDF des coupes';
+  $<HTMLButtonElement>('elev-png').disabled = !d;
+  plan.focus = d?.focus && (!d.focus.levelId || d.focus.levelId === level.id) ? d.focus : null;
+  plan.invalidate();
+}
+
+/** Le volet suit la sélection : pièce, mur, ouverture, meuble ou coupe. */
+function followSelection(): void {
+  if (view !== 'elev') return;
+  const sel = plan.sel;
+  if (!sel) return;
+  const rooms = roomsOf(store);
+  const entries = elevationEntries(store.doc, store.level, rooms);
+  const cur = findEntry(entries, elevTarget, rooms);
+  let pick: ElevEntry | undefined;
+  if (sel.kind === 'section') pick = entries.find((e) => e.key === `section:${sel.id}`);
+  else if (sel.kind === 'room') {
+    const ri = rooms.findIndex((r) => r.id === sel.id);
+    pick = cur?.room === ri ? cur : entries.find((e) => e.room === ri);
+  } else if (sel.kind === 'wall' || sel.kind === 'opening') {
+    const wid = sel.kind === 'wall' ? sel.id : store.opening(sel.id)?.wallId;
+    const cands = entries.filter((e) => e.room !== undefined && wid && rooms[e.room].sides[e.side!].wallIds.includes(wid));
+    pick = cands.find((e) => e.room === cur?.room) ?? cands[0];
+  } else if (sel.kind === 'item') {
+    const it = store.item(sel.id);
+    const m = it && sideOfItem(rooms, it);
+    if (m) pick = entries.find((e) => e.room === m.room && e.side === m.side);
+  }
+  if (pick && pick.key !== cur?.key) {
+    elevTarget = pick.target;
+    refreshElev();
+  }
+}
+
+function showSection(id: string): void {
+  elevTarget = { kind: 'section', id };
+  if (view === 'elev') refreshElev();
+  else setView('elev');
+}
+plan.onSection = (s) => showSection(s.id);
+
+elevSel.addEventListener('change', () => {
+  elevTarget = elevEntries.find((e) => e.key === elevSel.value)?.target ?? null;
+  refreshElev();
+});
+const stepElev = (d: number) => {
+  const i = elevCurrent ? elevEntries.indexOf(elevCurrent) : -1;
+  const e = elevEntries[i + d];
+  if (!e) return;
+  elevTarget = e.target;
+  refreshElev();
+};
+$('elev-prev').addEventListener('click', () => stepElev(-1));
+$('elev-next').addEventListener('click', () => stepElev(1));
+$('elev-new').addEventListener('click', () => plan.setTool('section'));
+const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'vue';
+$('elev-png').addEventListener('click', () => {
+  const d = elevPane.drawing;
+  if (d) download(`${slug(d.title)}.png`, elevPane.png());
+});
+$('elev-pdf').addEventListener('click', () => {
+  const e = elevCurrent;
+  if (!e) return;
+  const level = store.level;
+  const rooms = roomsOf(store);
+  let views: ElevDrawing[] = [];
+  let title: string;
+  if (e.room !== undefined) {
+    const r = rooms[e.room];
+    views = r.sides.map((_, si) => wallElevation(store.doc, level, rooms, e.room!, si)).filter((d): d is ElevDrawing => !!d);
+    title = `Élévations — ${r.name || `Pièce ${e.room + 1}`}`;
+  } else if (e.target.kind === 'facade') {
+    views = [0, 1, 2, 3].map((i) => facadeDrawing(store.doc, i, level.id, (l) => roomsFor(l, store.version))).filter((d): d is ElevDrawing => !!d);
+    title = 'Façades';
+  } else {
+    views = store.doc.sections.map((s) => sectionDrawing(store.doc, s, (l) => roomsFor(l, store.version)));
+    title = 'Coupes';
+  }
+  const err = exportPdf([], { title, north: store.doc.settings.north, levelNames: false, scale: 0, format: 'a4', dims: 'walls', views: [{ title, drawings: views }] });
+  if (err) alert(err);
+});
 
 // ---------- niveaux ----------
 function renderLevels(): void {
@@ -725,8 +1266,7 @@ $<HTMLInputElement>('bg-file').addEventListener('change', (e) => {
     const src = reader.result as string;
     const img = new Image();
     img.onload = () => {
-      const id = uid();
-      store.images[id] = src;
+      const id = addImage(src);
       // échelle provisoire : l'image fait 10 m de large, à calibrer ensuite
       const mpp = 10 / img.naturalWidth;
       edit(() => {
@@ -864,11 +1404,19 @@ function refresh(): void {
   if (!busy($('bg-props'))) renderBackground();
   if (!busy($('render-props'))) renderRenderProps();
   renderSummary();
+  renderPhotos();
+  refreshElev();
+  autoSel.value = store.doc.settings.autoDims;
   ($('undo') as HTMLButtonElement).disabled = !store.canUndo;
   ($('redo') as HTMLButtonElement).disabled = !store.canRedo;
 }
 // initialisation, une fois tout défini
 store.subscribe(refresh);
-plan.onSelect = renderProps;
+plan.onSelect = () => {
+  renderProps();
+  renderPhotos();
+  followSelection();
+};
 plan.setTool('select');
+setView('split');
 refresh();

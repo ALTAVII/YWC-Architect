@@ -1,3 +1,4 @@
+import { autoDimsFor } from './autodims';
 import { Shape, catalogEntry, symbol } from './catalog';
 import { floorById } from './materials';
 import {
@@ -7,13 +8,16 @@ import {
   Item,
   Level,
   Opening,
+  Photo,
   Pt,
+  Section,
   Status,
   Store,
   Wall,
   clampOpening,
   coincident,
   itemCorners,
+  photoNumbers,
   statusOf,
   toItemLocal,
   wallDir,
@@ -23,7 +27,14 @@ import {
 import { Mover, SelItem, movers, removeSelection } from './ops';
 import { Room, pointInPoly, roomsOf } from './rooms';
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'dimension' | 'item' | 'erase' | 'calibrate' | 'bgmove';
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'dimension' | 'item' | 'section' | 'photo' | 'erase' | 'calibrate' | 'bgmove';
+
+/** Mur ou façade regardé dans le volet des élévations, souligné sur le plan (v = sens du regard). */
+export interface Focus {
+  a: Pt;
+  b: Pt;
+  v: Pt;
+}
 export type Sel = SelItem | null;
 
 type Drag =
@@ -31,6 +42,8 @@ type Drag =
   | { kind: 'refs'; refs: EndRef[]; moved: boolean }
   | { kind: 'move'; movers: Mover[]; orig: Pt[]; start: Pt; moved: boolean; single?: Item }
   | { kind: 'rotate'; item: Item; moved: boolean }
+  | { kind: 'photodir'; photo: Photo; moved: boolean }
+  | { kind: 'secEnd'; sec: Section; end: 'a' | 'b'; moved: boolean }
   | { kind: 'opening'; o: Opening; moved: boolean }
   | { kind: 'dim'; d: Dimension; moved: boolean }
   | { kind: 'marquee'; start: Pt; end: Pt; add: boolean }
@@ -59,6 +72,10 @@ const COLORS = {
   room: 'rgba(47,123,255,0.09)',
   roomSel: 'rgba(47,123,255,0.22)',
   dim: '#0d7a5f',
+  autoDim: '#3f8f7a',
+  section: '#7a3fb0',
+  photo: '#e8833a',
+  focus: 'rgba(232,131,58,0.55)',
   guide: '#e0457b',
   ghost: 'rgba(58,63,75,0.18)',
 };
@@ -80,6 +97,12 @@ export class Plan2D {
   onTool: (t: Tool) => void = () => {};
   /** calibrage du plan de fond : deux points cliqués */
   onCalibrate: (a: Pt, b: Pt) => void = () => {};
+  /** outil Photo : point cliqué (le choix des fichiers est fait par l'appelant) */
+  onPhoto: (p: Pt) => void = () => {};
+  /** une coupe vient d'être tracée */
+  onSection: (s: Section) => void = () => {};
+  /** vue d'élévation affichée à côté, soulignée sur le plan */
+  focus: Focus | null = null;
 
   private ctx: CanvasRenderingContext2D;
   private scale = 60; // px par mètre
@@ -94,6 +117,10 @@ export class Plan2D {
   private dimA: Pt | null = null;
   private dimB: Pt | null = null;
   private calA: Pt | null = null;
+  private secA: Pt | null = null;
+  private secB: Pt | null = null;
+  /** valeurs de cotes déjà placées à l'écran (évite les chevauchements) */
+  private placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
   private previewRot = 0;
   private guides: [Pt, Pt][] = [];
   private altKey = false;
@@ -159,6 +186,7 @@ export class Plan2D {
       ...l.walls.map((w) => ({ kind: 'wall' as const, id: w.id })),
       ...l.items.map((i) => ({ kind: 'item' as const, id: i.id })),
       ...l.dimensions.map((d) => ({ kind: 'dim' as const, id: d.id })),
+      ...l.photos.map((p) => ({ kind: 'photo' as const, id: p.id })),
     ]);
   }
 
@@ -226,7 +254,7 @@ export class Plan2D {
       return true;
     }
     if (e.key === 'Escape') {
-      if (this.start || this.dimA || this.calA) this.endChain();
+      if (this.start || this.dimA || this.calA || this.secA) this.endChain();
       else if (this.tool !== 'select') this.setTool('select');
       else this.select(null);
       return true;
@@ -288,6 +316,8 @@ export class Plan2D {
     if (s.kind === 'opening') return !!this.store.opening(s.id);
     if (s.kind === 'dim') return !!this.store.dimension(s.id);
     if (s.kind === 'item') return !!this.store.item(s.id);
+    if (s.kind === 'section') return !!this.store.section(s.id);
+    if (s.kind === 'photo') return !!this.store.photo(s.id);
     return roomsOf(this.store).some((r) => r.id === s.id);
   }
 
@@ -298,7 +328,7 @@ export class Plan2D {
   private snap(p: Pt, shift: boolean, exclude: Pt[] = []): Pt {
     this.guides = [];
     const level = this.store.level;
-    const origin = this.start ?? this.dimA;
+    const origin = this.start ?? this.dimA ?? this.secA;
     const ortho = (q: Pt): Pt => {
       if (!shift || !origin) return q;
       const dx = Math.abs(q.x - origin.x);
@@ -379,6 +409,19 @@ export class Plan2D {
   private hit(p: Pt): Sel {
     const level = this.store.level;
     const pad = 4 / this.scale;
+    for (const ph of [...level.photos].reverse()) {
+      if (Math.hypot(ph.p.x - p.x, ph.p.y - p.y) * this.scale <= 11) return { kind: 'photo', id: ph.id };
+    }
+    for (const sec of this.store.doc.sections) {
+      const len = Math.hypot(sec.b.x - sec.a.x, sec.b.y - sec.a.y) || 1e-9;
+      const u = { x: (sec.b.x - sec.a.x) / len, y: (sec.b.y - sec.a.y) / len };
+      const vx = p.x - sec.a.x;
+      const vy = p.y - sec.a.y;
+      const along = vx * u.x + vy * u.y;
+      const perp = -vx * u.y + vy * u.x;
+      const tol = 5 / this.scale;
+      if (along >= -tol && along <= len + tol && Math.abs(perp) <= tol) return { kind: 'section', id: sec.id };
+    }
     // objets : les plus petits d'abord (une prise devant une armoire)
     const items = [...level.items].sort((a, b) => a.w * a.d - b.w * b.d);
     for (const it of items) {
@@ -433,6 +476,23 @@ export class Plan2D {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1e-9;
     const off = (-(p.x - a.x) * (b.y - a.y) + (p.y - a.y) * (b.x - a.x)) / len;
     return round(Math.round(off / 0.05) * 0.05);
+  }
+
+  private sectionHandleAt(p: Pt): { sec: Section; end: 'a' | 'b' } | null {
+    if (this.sel?.kind !== 'section') return null;
+    const sec = this.store.section(this.sel.id);
+    if (!sec) return null;
+    for (const end of ['a', 'b'] as const) {
+      if (Math.hypot(sec[end].x - p.x, sec[end].y - p.y) * this.scale <= 10) return { sec, end };
+    }
+    return null;
+  }
+
+  /** Poignée d'orientation d'une photo. */
+  private photoHandle(ph: Photo): Pt {
+    const r = ((ph.dir ?? 0) * Math.PI) / 180;
+    const l = 34 / this.scale;
+    return { x: ph.p.x + Math.sin(r) * l, y: ph.p.y - Math.cos(r) * l };
   }
 
   private handleAt(p: Pt): EndRef | null {
@@ -576,6 +636,27 @@ export class Plan2D {
         this.select({ kind: 'dim', id: d.id });
       }
       this.invalidate();
+    } else if (this.tool === 'section') {
+      const p = this.snap(wp, e.shiftKey);
+      if (!this.secA) {
+        this.secA = p;
+      } else if (!this.secB) {
+        if (Math.hypot(p.x - this.secA.x, p.y - this.secA.y) >= 0.2) this.secB = p;
+      } else {
+        // on regarde du côté du troisième clic
+        const [a, b] = this.sectionEnds(this.secA, this.secB, wp);
+        this.store.checkpoint();
+        const sec = this.store.addSection(a, b);
+        this.store.emit();
+        this.secA = this.secB = null;
+        this.setTool('select');
+        this.select({ kind: 'section', id: sec.id });
+        this.onSection(sec);
+      }
+      this.invalidate();
+    } else if (this.tool === 'photo') {
+      const p = this.snapping ? this.snap(wp, false) : { x: round(wp.x, 3), y: round(wp.y, 3) };
+      this.onPhoto(p);
     } else if (this.tool === 'calibrate') {
       if (!this.calA) {
         this.calA = wp;
@@ -602,6 +683,13 @@ export class Plan2D {
     }
   }
 
+  /** Extrémités d'une coupe tracée de a à b, orientée pour regarder vers le point `toward`. */
+  private sectionEnds(a: Pt, b: Pt, toward: Pt): [Pt, Pt] {
+    // sens du regard = gauche du trajet a → b à l'écran : v = (u.y, -u.x)
+    const side = (toward.x - a.x) * (b.y - a.y) - (toward.y - a.y) * (b.x - a.x);
+    return side >= 0 ? [a, b] : [b, a];
+  }
+
   /** Hauteur d'un escalier : jusqu'au sol du niveau supérieur s'il existe. */
   private stairsHeight(): number {
     const level = this.store.level;
@@ -610,6 +698,22 @@ export class Plan2D {
   }
 
   private pressSelect(wp: Pt, shift: boolean): void {
+    // orientation d'une photo
+    if (this.sel?.kind === 'photo') {
+      const ph = this.store.photo(this.sel.id);
+      if (ph) {
+        const h = this.photoHandle(ph);
+        if (Math.hypot(h.x - wp.x, h.y - wp.y) * this.scale <= 8) {
+          this.drag = { kind: 'photodir', photo: ph, moved: false };
+          return;
+        }
+      }
+    }
+    const sh = this.sectionHandleAt(wp);
+    if (sh) {
+      this.drag = { kind: 'secEnd', ...sh, moved: false };
+      return;
+    }
     // poignée de rotation
     if (this.sel?.kind === 'item') {
       const it = this.store.item(this.sel.id);
@@ -702,6 +806,16 @@ export class Plan2D {
       if (!e.shiftKey) deg = Math.round(deg / 15) * 15;
       d.item.rot = round(((deg % 360) + 360) % 360, 2);
       this.store.emit();
+    } else if (d?.kind === 'photodir') {
+      begin(d);
+      let deg = (Math.atan2(wp.x - d.photo.p.x, -(wp.y - d.photo.p.y)) * 180) / Math.PI;
+      if (!e.shiftKey) deg = Math.round(deg / 15) * 15;
+      d.photo.dir = round(((deg % 360) + 360) % 360, 2);
+      this.store.emit();
+    } else if (d?.kind === 'secEnd') {
+      begin(d);
+      d.sec[d.end] = this.snap(wp, e.shiftKey);
+      this.store.emit();
     } else if (d?.kind === 'dim') {
       begin(d);
       d.d.offset = this.offsetFor(d.d.a, d.d.b, wp);
@@ -725,7 +839,7 @@ export class Plan2D {
         this.store.emit();
       }
     } else {
-      this.cursor = this.tool === 'item' || this.tool === 'calibrate' ? wp : this.snap(wp, e.shiftKey);
+      this.cursor = this.tool === 'item' || this.tool === 'calibrate' || (this.tool === 'section' && this.secB) ? wp : this.snap(wp, e.shiftKey);
       this.preview = this.tool === 'door' || this.tool === 'window' ? this.nearestWall(wp) : null;
     }
     this.invalidate();
@@ -748,6 +862,7 @@ export class Plan2D {
           ...l.walls.filter((w) => inside(w.a) && inside(w.b)).map((w) => ({ kind: 'wall' as const, id: w.id })),
           ...l.items.filter((i) => inside(i)).map((i) => ({ kind: 'item' as const, id: i.id })),
           ...l.dimensions.filter((dm) => inside(dm.a) && inside(dm.b)).map((dm) => ({ kind: 'dim' as const, id: dm.id })),
+          ...l.photos.filter((ph) => inside(ph.p)).map((ph) => ({ kind: 'photo' as const, id: ph.id })),
         ];
         const base = d.add ? this.selection : [];
         this.select([...base, ...found.filter((f) => !base.some((b) => same(b, f)))]);
@@ -771,6 +886,7 @@ export class Plan2D {
 
   private endChain(): void {
     this.dimA = this.dimB = null;
+    this.secA = this.secB = null;
     this.calA = null;
     this.start = null;
     this.typed = '';
@@ -823,7 +939,9 @@ export class Plan2D {
     const below = this.store.levelBelow;
     if (below) this.drawGhost(below);
     const rooms = roomsOf(this.store);
+    this.placed = [];
     for (const r of rooms) this.drawRoom(r);
+    this.drawFocus();
     for (const w of level.walls) this.drawWall(w, false);
     for (const o of level.openings) this.drawOpening(o);
     for (const w of level.walls) if (this.isSelected('wall', w.id)) this.drawWall(w, true);
@@ -832,9 +950,15 @@ export class Plan2D {
       const w = this.store.wall(this.sel.id);
       if (w) for (const end of ['a', 'b'] as const) this.dot(w[end], 6, '#fff', COLORS.sel);
     }
-    for (const w of level.walls) this.drawDimension(w);
+    const mode = this.store.doc.settings.autoDims;
+    const auto = mode !== 'none' ? autoDimsFor(level, rooms, mode, this.store.version) : null;
+    for (const w of level.walls) if (!auto?.covered.has(w.id)) this.drawDimension(w);
     for (const d of level.dimensions) this.drawManualDim(d, this.isSelected('dim', d.id));
+    if (auto) for (const d of auto.dims) this.drawManualDim(d, false, false, true);
     for (const r of rooms) this.drawRoomLabel(r);
+    for (const sec of this.store.doc.sections) this.drawSection(sec, this.isSelected('section', sec.id));
+    const nums = photoNumbers(this.store.doc);
+    for (const ph of level.photos) this.drawPhoto(ph, nums.get(ph.id) ?? 0);
     this.drawTools();
     this.drawLegend(W);
     this.drawNorth(W);
@@ -983,7 +1107,7 @@ export class Plan2D {
     }
   }
 
-  private drawManualDim(d: Dimension, selected: boolean, ghost = false): void {
+  private drawManualDim(d: Dimension, selected: boolean, ghost = false, auto = false): void {
     const g = this.dimGeom(d);
     const { ctx } = this;
     const sgn = d.offset >= 0 ? 1 : -1;
@@ -991,10 +1115,10 @@ export class Plan2D {
     const over = 0.12 * sgn;
     const s = (p: Pt) => this.screen(p);
     ctx.save();
-    ctx.strokeStyle = selected ? COLORS.sel : COLORS.dim;
+    ctx.strokeStyle = selected ? COLORS.sel : auto ? COLORS.autoDim : COLORS.dim;
     ctx.fillStyle = ctx.strokeStyle;
     ctx.globalAlpha = ghost ? 0.6 : 1;
-    ctx.lineWidth = selected ? 2 : 1.2;
+    ctx.lineWidth = selected ? 2 : auto ? 1 : 1.2;
     // lignes d'attache
     for (const [pt, q] of [[d.a, g.p0], [d.b, g.p1]] as [Pt, Pt][]) {
       const a = s({ x: pt.x + g.n.x * gap, y: pt.y + g.n.y * gap });
@@ -1020,15 +1144,171 @@ export class Plan2D {
       ctx.lineTo(p.x + (ux - uy) * tick, p.y + (uy + ux) * tick);
       ctx.stroke();
     }
-    // valeur
+    // valeur, éloignée de la ligne si elle chevauche une valeur déjà placée
     let ang = Math.atan2(b.y - a.y, b.x - a.x);
     if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
-    ctx.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
+    ctx.font = auto ? '11px system-ui, sans-serif' : 'bold 12px system-ui, sans-serif';
+    const label = `${g.len.toFixed(2)} m`;
+    const tw = ctx.measureText(label).width + 4;
+    const th = 13;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const c = Math.abs(Math.cos(ang));
+    const sn = Math.abs(Math.sin(ang));
+    // au-dessus de la ligne, sinon au-dessous, puis un cran plus loin de chaque côté
+    const lifts = [3, -3 - th, 3 + th, -3 - 2 * th];
+    let lift = 3;
+    for (const [k, l] of lifts.entries()) {
+      const cx = mx + Math.sin(ang) * (l + th / 2);
+      const cy = my - Math.cos(ang) * (l + th / 2);
+      const hw = (c * tw + sn * th) / 2;
+      const hh = (sn * tw + c * th) / 2;
+      const box = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh };
+      const hit = this.placed.some((q) => q.x0 < box.x1 && box.x0 < q.x1 && q.y0 < box.y1 && box.y0 < q.y1);
+      if (!hit || k === lifts.length - 1) {
+        if (!ghost) this.placed.push(box);
+        lift = l;
+        break;
+      }
+    }
+    ctx.translate(mx, my);
     ctx.rotate(ang);
-    ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`${g.len.toFixed(2)} m`, 0, -3);
+    ctx.fillText(label, 0, -lift);
+    ctx.restore();
+  }
+
+  /** Ligne de coupe : trait mixte, flèches dans le sens du regard, lettre à chaque bout. */
+  private drawSection(sec: Section, selected: boolean, ghost = false): void {
+    const { ctx } = this;
+    const a = this.screen(sec.a);
+    const b = this.screen(sec.b);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1) return;
+    const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+    const v = { x: u.y, y: -u.x };
+    const color = selected ? COLORS.sel : COLORS.section;
+    ctx.save();
+    ctx.globalAlpha = ghost ? 0.6 : 1;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([14, 4, 2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 3.5;
+    const end = Math.min(16, len / 3);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + u.x * end, a.y + u.y * end);
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - u.x * end, b.y - u.y * end);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const [p, sgn] of [[a, -1], [b, 1]] as [Pt, number][]) {
+      const tip = { x: p.x + v.x * 18, y: p.y + v.y * 18 };
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tip.x + v.x * 2, tip.y + v.y * 2);
+      ctx.lineTo(tip.x - v.x * 7 + u.x * 5, tip.y - v.y * 7 + u.y * 5);
+      ctx.lineTo(tip.x - v.x * 7 - u.x * 5, tip.y - v.y * 7 - u.y * 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillText(sec.name, p.x + u.x * sgn * 12 + v.x * 8, p.y + u.y * sgn * 12 + v.y * 8);
+    }
+    ctx.restore();
+    if (selected && this.sel) {
+      this.dot(sec.a, 5, '#fff', COLORS.sel);
+      this.dot(sec.b, 5, '#fff', COLORS.sel);
+    }
+  }
+
+  /** Repère photo numéroté, avec le cône de prise de vue. */
+  private drawPhoto(ph: Photo, num: number): void {
+    const { ctx } = this;
+    const c = this.screen(ph.p);
+    const selected = this.isSelected('photo', ph.id);
+    ctx.save();
+    if (ph.dir !== undefined) {
+      const ang = ((ph.dir - 90) * Math.PI) / 180;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.arc(c.x, c.y, 34, ang - 0.5, ang + 0.5);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(232,131,58,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232,131,58,0.8)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = selected ? COLORS.sel : COLORS.photo;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(num), c.x, c.y + 0.5);
+    ctx.restore();
+    if (selected && this.sel) {
+      const h = this.photoHandle(ph);
+      const hp = this.screen(h);
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(hp.x, hp.y);
+      ctx.strokeStyle = 'rgba(47,123,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      this.dot(h, 5, '#fff', COLORS.sel);
+    }
+  }
+
+  /** Mur ou façade affiché dans le volet des élévations. */
+  private drawFocus(): void {
+    const f = this.focus;
+    if (!f) return;
+    const { ctx } = this;
+    const a = this.screen(f.a);
+    const b = this.screen(f.b);
+    ctx.save();
+    ctx.strokeStyle = COLORS.focus;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.fillStyle = COLORS.focus;
+    for (const t of [0.25, 0.5, 0.75]) {
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const tip = { x: p.x - f.v.x * 9, y: p.y - f.v.y * 9 };
+      const tail = { x: p.x - f.v.x * 30, y: p.y - f.v.y * 30 };
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tip.x, tip.y);
+      ctx.lineTo(tip.x - f.v.x * 8 - f.v.y * 5, tip.y - f.v.y * 8 + f.v.x * 5);
+      ctx.lineTo(tip.x - f.v.x * 8 + f.v.y * 5, tip.y - f.v.y * 8 - f.v.x * 5);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -1308,6 +1588,18 @@ export class Plan2D {
         const off = this.dimB ? this.offsetFor(this.dimA, this.dimB, this.cursor) : 0;
         if (Math.hypot(b.x - this.dimA.x, b.y - this.dimA.y) > 1e-3) {
           this.drawManualDim({ id: '', a: this.dimA, b, offset: off }, false, true);
+        }
+      }
+    }
+    if (this.tool === 'section' && this.cursor) {
+      this.dot(this.cursor, 4, COLORS.section, '#fff');
+      if (this.secA) {
+        const b = this.secB ?? this.cursor;
+        if (Math.hypot(b.x - this.secA.x, b.y - this.secA.y) > 1e-3) {
+          // tant que le 2e point n'est pas posé, on regarde « vers le haut » de l'écran par défaut
+          const toward = this.secB ? this.cursor : { x: (this.secA.x + b.x) / 2, y: Math.min(this.secA.y, b.y) - 1 };
+          const [a, bb] = this.sectionEnds(this.secA, b, toward);
+          this.drawSection({ id: '', name: '', a, b: bb }, false, true);
         }
       }
     }

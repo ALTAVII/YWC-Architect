@@ -89,6 +89,27 @@ export interface Background {
   opacity: number;
 }
 
+/** Ligne de coupe, commune à tous les niveaux : on regarde vers la gauche du trajet a → b (à l'écran). */
+export interface Section {
+  id: string;
+  name: string;
+  a: Pt;
+  b: Pt;
+}
+
+/** Photo de l'existant (état des lieux), repérée sur le plan. */
+export interface Photo {
+  id: string;
+  p: Pt;
+  /** clé dans Store.images */
+  imageId: string;
+  caption: string;
+  /** date de prise de vue 'AAAA-MM-JJ' */
+  date?: string;
+  /** direction de prise de vue en degrés, sens horaire depuis le haut de l'écran (comme la rotation des objets) */
+  dir?: number;
+}
+
 export interface Level {
   id: string;
   name: string;
@@ -101,6 +122,7 @@ export interface Level {
   dimensions: Dimension[];
   labels: RoomLabel[];
   items: Item[];
+  photos: Photo[];
   background?: Background;
 }
 
@@ -116,10 +138,16 @@ export interface Settings {
   showAllLevels: boolean;
   /** 3D : 'phases' = couleurs des travaux ; 'final' = résultat après travaux (démolitions masquées) */
   render: 'phases' | 'final';
+  /** cotation automatique affichée sur le plan (recalculée à chaque modification) */
+  autoDims: AutoDims;
 }
+
+/** 'none' : longueurs des murs seulement ; 'interior' : pièces ; 'exterior' : façades + hors-tout ; 'all' : les deux */
+export type AutoDims = 'none' | 'interior' | 'exterior' | 'all';
 
 export interface Project {
   levels: Level[];
+  sections: Section[];
   settings: Settings;
 }
 
@@ -139,6 +167,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hour: 15,
   showAllLevels: false,
   render: 'phases',
+  autoDims: 'none',
 };
 
 const EPS = 1e-6;
@@ -147,7 +176,7 @@ export const uid = (): string =>
   Date.now().toString(36) + (counter++).toString(36) + Math.random().toString(36).slice(2, 5);
 
 export function newLevel(name: string, elevation: number, height = DEFAULTS.height): Level {
-  return { id: uid(), name, elevation, height, walls: [], openings: [], dimensions: [], labels: [], items: [] };
+  return { id: uid(), name, elevation, height, walls: [], openings: [], dimensions: [], labels: [], items: [], photos: [] };
 }
 
 function normalizeLevel(l: Partial<Level>, i: number): Level {
@@ -161,6 +190,7 @@ function normalizeLevel(l: Partial<Level>, i: number): Level {
     dimensions: l.dimensions ?? [],
     labels: l.labels ?? [],
     items: l.items ?? [],
+    photos: l.photos ?? [],
     background: l.background,
   };
 }
@@ -175,7 +205,8 @@ export function normalize(raw: any): Project {
       ? [normalizeLevel({ walls: r.walls, openings: r.openings, dimensions: r.dimensions, labels: r.labels }, 0)]
       : [];
   if (!levels.length) levels.push(newLevel('Rez-de-chaussée', 0));
-  return { levels, settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } };
+  const sections: Section[] = Array.isArray(r.sections) ? r.sections : [];
+  return { levels, sections, settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } };
 }
 
 export const statusOf = (o: { status?: Status }): Status => o.status ?? 'existing';
@@ -295,6 +326,13 @@ export function summary(level: Level) {
 
 export const sortedLevels = (doc: Project): Level[] => [...doc.levels].sort((a, b) => a.elevation - b.elevation);
 
+/** Numéro de chaque photo (1, 2, 3…), du niveau le plus bas au plus haut. */
+export function photoNumbers(doc: Project): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const l of sortedLevels(doc)) for (const ph of l.photos) out.set(ph.id, out.size + 1);
+  return out;
+}
+
 export class Store {
   doc: Project = normalize({});
   /** niveau affiché / édité (hors historique) */
@@ -380,9 +418,19 @@ export class Store {
     this.emit();
   }
 
+  /** Images utilisées par le document (plans de fond, photos). */
+  imageIds(): Set<string> {
+    const used = new Set<string>();
+    for (const l of this.doc.levels) {
+      if (l.background) used.add(l.background.imageId);
+      for (const ph of l.photos) used.add(ph.imageId);
+    }
+    return used;
+  }
+
   /** Document + images référencées, pour l'enregistrement. */
   serialize(): string {
-    const used = new Set(this.doc.levels.map((l) => l.background?.imageId).filter(Boolean) as string[]);
+    const used = this.imageIds();
     const images = Object.fromEntries(Object.entries(this.images).filter(([k]) => used.has(k)));
     return JSON.stringify({ ...this.doc, images });
   }
@@ -446,6 +494,38 @@ export class Store {
     const item = { ...it, id: uid() };
     this.level.items.push(item);
     return item;
+  }
+
+  /** Nouvelle coupe nommée A, B, C… (première lettre libre). */
+  addSection(a: Pt, b: Pt): Section {
+    const used = new Set(this.doc.sections.map((s) => s.name));
+    let name = '';
+    for (let i = 0; !name || used.has(name); i++) name = i < 26 ? String.fromCharCode(65 + i) : `C${i - 25}`;
+    const s: Section = { id: uid(), name, a: { ...a }, b: { ...b } };
+    this.doc.sections.push(s);
+    return s;
+  }
+
+  section(id: string): Section | undefined {
+    return this.doc.sections.find((s) => s.id === id);
+  }
+
+  removeSection(id: string): void {
+    this.doc.sections = this.doc.sections.filter((s) => s.id !== id);
+  }
+
+  addPhoto(p: Pt, imageId: string, extra: Partial<Omit<Photo, 'id' | 'p' | 'imageId'>> = {}): Photo {
+    const ph: Photo = { id: uid(), p: { ...p }, imageId, caption: '', ...extra };
+    this.level.photos.push(ph);
+    return ph;
+  }
+
+  photo(id: string): Photo | undefined {
+    return this.level.photos.find((p) => p.id === id);
+  }
+
+  removePhoto(id: string): void {
+    this.level.photos = this.level.photos.filter((p) => p.id !== id);
   }
 
   removeWall(id: string): void {

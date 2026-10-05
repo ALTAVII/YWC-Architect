@@ -1,13 +1,13 @@
 import { Dimension, Item, Opening, Pt, RoomLabel, Store, Wall, coincident, uid } from './model';
 import { pointInPoly, roomsOf } from './rooms';
 
-export type SelKind = 'wall' | 'opening' | 'room' | 'dim' | 'item';
+export type SelKind = 'wall' | 'opening' | 'room' | 'dim' | 'item' | 'section' | 'photo';
 export interface SelItem {
   kind: SelKind;
   id: string;
 }
 
-/** Un point déplaçable du plan (extrémité de mur, centre d'objet, bout de cote, étiquette). */
+/** Un point déplaçable du plan (extrémité de mur, centre d'objet, bout de cote, étiquette, coupe, photo). */
 export interface Mover {
   key: string;
   get(): Pt;
@@ -47,6 +47,15 @@ export function movers(store: Store, sel: SelItem[]): Mover[] {
         out.set(`d:${d.id}:a`, { key: `d:${d.id}:a`, get: () => d.a, set: (p) => (d.a = p) });
         out.set(`d:${d.id}:b`, { key: `d:${d.id}:b`, get: () => d.b, set: (p) => (d.b = p) });
       }
+    } else if (s.kind === 'section') {
+      const sec = store.section(s.id);
+      if (sec) {
+        out.set(`s:${sec.id}:a`, { key: `s:${sec.id}:a`, get: () => sec.a, set: (p) => (sec.a = p) });
+        out.set(`s:${sec.id}:b`, { key: `s:${sec.id}:b`, get: () => sec.b, set: (p) => (sec.b = p) });
+      }
+    } else if (s.kind === 'photo') {
+      const ph = store.photo(s.id);
+      if (ph) out.set(`p:${ph.id}`, { key: `p:${ph.id}`, get: () => ph.p, set: (p) => (ph.p = p) });
     }
   }
   // étiquettes des pièces dont tous les murs sont sélectionnés
@@ -65,10 +74,16 @@ function transform(store: Store, sel: SelItem[], f: (p: Pt) => Pt, rot: (r: numb
     const p = f(m.get());
     m.set({ x: round(p.x), y: round(p.y) });
   }
+  const norm = (r: number) => Math.round((((r % 360) + 360) % 360) * 100) / 100;
   for (const s of sel) {
-    if (s.kind !== 'item') continue;
-    const it = store.item(s.id);
-    if (it) it.rot = ((rot(it.rot) % 360) + 360) % 360;
+    if (s.kind === 'item') {
+      const it = store.item(s.id);
+      if (it) it.rot = norm(rot(it.rot));
+    } else if (s.kind === 'photo') {
+      // même convention d'angle que les objets
+      const ph = store.photo(s.id);
+      if (ph && ph.dir !== undefined) ph.dir = norm(rot(ph.dir));
+    }
   }
 }
 
@@ -101,6 +116,8 @@ export function removeSelection(store: Store, sel: SelItem[]): void {
     else if (s.kind === 'opening') store.removeOpening(s.id);
     else if (s.kind === 'item') store.removeItem(s.id);
     else if (s.kind === 'dim') store.removeDimension(s.id);
+    else if (s.kind === 'section') store.removeSection(s.id);
+    else if (s.kind === 'photo') store.removePhoto(s.id);
   }
 }
 

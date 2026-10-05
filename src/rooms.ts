@@ -1,5 +1,13 @@
 import { Level, Pt, RoomLabel, Store, Wall, uid, wallDir, wallLength } from './model';
 
+/** Face intérieure d'une pièce (segments alignés fusionnés) ; l'intérieur est du côté de la normale (-u.y, u.x). */
+export interface RoomSide {
+  a: Pt;
+  b: Pt;
+  /** murs qui portent cette face, dans l'ordre du trajet */
+  wallIds: string[];
+}
+
 export interface Room {
   id: string;
   /** contour sur l'axe des murs */
@@ -13,6 +21,8 @@ export interface Room {
   /** surface de murs à habiller, ouvertures déduites (m²) */
   wallArea: number;
   wallIds: string[];
+  /** faces intérieures, dans l'ordre du contour */
+  sides: RoomSide[];
   name: string;
   /** étiquette (nom, finitions) ancrée dans la pièce, s'il y en a une */
   style?: RoomLabel;
@@ -119,6 +129,40 @@ function innerPolygon(poly: Pt[], walls: Wall[]): Pt[] {
     const s = ((l2.p.x - l1.p.x) * l2.u.y - (l2.p.y - l1.p.y) * l2.u.x) / cross;
     return { x: l1.p.x + l1.u.x * s, y: l1.p.y + l1.u.y * s };
   });
+}
+
+/** Fusionne les arêtes consécutives alignées du contour (jonctions en T venant de l'extérieur de la pièce). */
+function sidesOf(ring: Pt[], ids: string[]): RoomSide[] {
+  const n = ring.length;
+  const dir = (i: number): Pt | null => {
+    const p = ring[i];
+    const q = ring[(i + 1) % n];
+    const l = Math.hypot(q.x - p.x, q.y - p.y);
+    return l < 1e-9 ? null : { x: (q.x - p.x) / l, y: (q.y - p.y) / l };
+  };
+  // sommet i (entre l'arête i-1 et l'arête i) dans le prolongement
+  const straight = (i: number): boolean => {
+    const d0 = dir((i - 1 + n) % n);
+    const d1 = dir(i);
+    if (!d0 || !d1) return true;
+    return Math.abs(d0.x * d1.y - d0.y * d1.x) < 1e-3 && d0.x * d1.x + d0.y * d1.y > 0;
+  };
+  let start = -1;
+  for (let i = 0; i < n && start < 0; i++) if (!straight(i)) start = i;
+  if (start < 0) return [];
+  const sides: RoomSide[] = [];
+  let cur: RoomSide | null = null;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    if (!cur || !straight(i)) {
+      cur = { a: ring[i], b: ring[(i + 1) % n], wallIds: [ids[i]] };
+      sides.push(cur);
+    } else {
+      cur.b = ring[(i + 1) % n];
+      if (!cur.wallIds.includes(ids[i])) cur.wallIds.push(ids[i]);
+    }
+  }
+  return sides.filter((sd) => Math.hypot(sd.b.x - sd.a.x, sd.b.y - sd.a.y) > 1e-3);
 }
 
 /** Point à l'intérieur : milieu du plus large intervalle sur la ligne horizontale passant par le centroïde. */
@@ -238,6 +282,7 @@ export function computeRooms(project: Level): Room[] {
       perimeter,
       wallArea: Math.max(0, wallArea),
       wallIds: [...new Set(walls.map((w) => w.id))],
+      sides: sidesOf(ring, walls.map((w) => w.id)),
       name: style?.name ?? '',
       style,
       label,
