@@ -69,5 +69,8 @@
     "artifactName": "${name}-${version}.${ext}"
   },
   "homepage": "https://ywc-architect.local",
-  "desktopName": "ywc-architect.desktop"
+  "desktopName": "ywc-architect.desktop",
+  "engines": {
+    "node": ">=22.12"
+  }
 }

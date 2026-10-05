@@ -34,7 +34,8 @@ body {
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
-.brand { margin-right: 6px; }
+.brand { margin-right: 6px; display: flex; align-items: center; gap: 7px; }
+.brand img { display: block; border-radius: 6px; }
 .group { display: flex; gap: 4px; align-items: center; }
 button {
   font: inherit;
